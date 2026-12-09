@@ -15,11 +15,14 @@ import BlogLayout, {
   metadata as blogLayoutMetadata,
 } from "@/app/(marketing)/blog/layout";
 import { BlogAds } from "@/components/blog/blog-ads";
+import { BlogDirectLink } from "@/components/blog/blog-direct-link";
 import { BlogReferralBanner } from "@/components/blog/blog-referral-banner";
 import {
   HILLTOPADS_BLOG_SCRIPT_SRC,
   HILLTOPADS_BLOG_ZONES,
   HILLTOPADS_BLOG_ZONE_ID,
+  HILLTOPADS_DIRECT_LINK_URL,
+  HILLTOPADS_DIRECT_LINK_ZONE_ID,
   HILLTOPADS_POPUNDER_SCRIPT_SRC,
   HILLTOPADS_POPUNDER_ZONE_ID,
   HILLTOPADS_REFERRAL_BANNERS,
@@ -237,6 +240,38 @@ describe("HilltopAds 728x90 referral banner", () => {
     for (const path of ["/", "/courses", "/ai-tutor", "/playground", "/admin/blog"]) {
       mockPathname.mockReturnValue(path);
       expect(renderToStaticMarkup(React.createElement(BlogReferralBanner))).toBe("");
+    }
+  });
+});
+
+describe("HilltopAds Direct Link zone 7709565", () => {
+  beforeEach(() => {
+    mockPathname.mockReturnValue("/blog");
+  });
+
+  it("defines the exact Direct Link URL and zone ID", () => {
+    expect(HILLTOPADS_DIRECT_LINK_ZONE_ID).toBe("7709565");
+    expect(HILLTOPADS_DIRECT_LINK_URL).toBe("https://motionless-bus.com/EIJSr8");
+  });
+
+  it("renders BlogDirectLink only on public /blog routes with no-referrer-when-downgrade", () => {
+    mockPathname.mockReturnValue("/blog");
+    const blogHtml = renderToStaticMarkup(React.createElement(BlogDirectLink));
+    expect(blogHtml).toContain('data-hilltopads-direct-link="7709565"');
+    expect(blogHtml).toContain('data-hilltopads-zone="7709565"');
+    expect(blogHtml).toContain('href="https://motionless-bus.com/EIJSr8"');
+    expect(blogHtml).toContain('target="_blank"');
+    expect(blogHtml).toContain('rel="noopener sponsored"');
+    expect(blogHtml).toContain('referrerPolicy="no-referrer-when-downgrade"');
+
+    mockPathname.mockReturnValue("/blog/tutorial-css");
+    expect(renderToStaticMarkup(React.createElement(BlogDirectLink))).toContain(
+      'href="https://motionless-bus.com/EIJSr8"',
+    );
+
+    for (const path of ["/", "/courses", "/ai-tutor", "/playground", "/admin/blog"]) {
+      mockPathname.mockReturnValue(path);
+      expect(renderToStaticMarkup(React.createElement(BlogDirectLink))).toBe("");
     }
   });
 });

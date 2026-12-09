@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { BlogCategoryPills } from "@/components/blog/blog-category-pills";
+import { BlogDirectLink } from "@/components/blog/blog-direct-link";
 import { BlogPostCard } from "@/components/blog/blog-post-card";
 import { BlogReferralBanner } from "@/components/blog/blog-referral-banner";
 import { JsonLd } from "@/components/seo/json-ld";
@@ -123,7 +124,8 @@ export default async function BlogCategoryPage({ params }: PageProps) {
         </div>
       </section>
       <section className="container-lc py-9 sm:py-12" aria-label={`Artikel kategori ${category.name}`}>
-        <BlogReferralBanner className="mb-8" />
+        <BlogReferralBanner className="mb-3" />
+        <BlogDirectLink className="mb-8" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post) => <BlogPostCard key={post.id} post={post} />)}
         </div>
