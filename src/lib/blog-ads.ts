@@ -29,6 +29,11 @@ export const HILLTOPADS_BLOG_ZONES: readonly HilltopAdsZoneConfig[] = [
 
 export const HILLTOPADS_REFERRER_POLICY = "no-referrer-when-downgrade" as const;
 
+export const HILLTOPADS_DIRECT_LINK_ZONE_ID = "7709565";
+
+export const HILLTOPADS_DIRECT_LINK_URL =
+  "https://motionless-bus.com/EIJSr8" as const;
+
 export const HILLTOPADS_REFERRAL_URL =
   "https://hilltopads.com/id?ref=415472" as const;
 
