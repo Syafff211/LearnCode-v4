@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { BlogAds } from "@/components/blog/blog-ads";
+import { BlogDirectLink } from "@/components/blog/blog-direct-link";
 import { HILLTOPADS_REFERRER_POLICY } from "@/lib/blog-ads";
 
 export const metadata: Metadata = {
@@ -14,7 +15,7 @@ export default function BlogLayout({
 }) {
   return (
     <>
-      {children}
+      <BlogDirectLink>{children}</BlogDirectLink>
       <BlogAds />
     </>
   );
