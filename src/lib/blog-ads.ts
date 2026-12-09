@@ -34,6 +34,8 @@ export const HILLTOPADS_DIRECT_LINK_ZONE_ID = "7709565";
 export const HILLTOPADS_DIRECT_LINK_URL =
   "https://motionless-bus.com/EIJSr8" as const;
 
+export const HILLTOPADS_DIRECT_LINK_COOLDOWN_MS = 60_000;
+
 export const HILLTOPADS_REFERRAL_URL =
   "https://hilltopads.com/id?ref=415472" as const;
 
@@ -82,6 +84,7 @@ export type HilltopAdsScriptElement = HTMLScriptElement & {
 
 type HilltopAdsWindow = Window & {
   __lcHilltopAdsExecuted?: boolean;
+  __lcDirectLinkLastAt?: number;
 };
 
 export function normalizeBlogAdsPathname(
@@ -125,6 +128,71 @@ export function createHilltopAdsScript(
 export function markHilltopAdsExecuted(): void {
   if (typeof window === "undefined") return;
   (window as HilltopAdsWindow).__lcHilltopAdsExecuted = true;
+}
+
+export function shouldIgnoreDirectLinkClickTarget(
+  target: EventTarget | null,
+): boolean {
+  if (!target || typeof (target as Element).closest !== "function") {
+    return false;
+  }
+  const element = target as Element;
+  return Boolean(
+    element.closest("header, footer, [data-hilltopads-referral-slot]"),
+  );
+}
+
+export function triggerHilltopAdsDirectLink(options?: {
+  target?: EventTarget | null;
+  now?: number;
+  cooldownMs?: number;
+}): boolean {
+  if (typeof window === "undefined") return false;
+  if (!isBlogAdsRoute(window.location.pathname)) return false;
+
+  const target = options?.target ?? null;
+  if (shouldIgnoreDirectLinkClickTarget(target)) return false;
+
+  const now = options?.now ?? Date.now();
+  const cooldownMs = options?.cooldownMs ?? HILLTOPADS_DIRECT_LINK_COOLDOWN_MS;
+  const win = window as HilltopAdsWindow;
+  const lastAt = win.__lcDirectLinkLastAt ?? 0;
+
+  if (lastAt > 0 && now - lastAt < cooldownMs) {
+    return false;
+  }
+
+  win.__lcDirectLinkLastAt = now;
+
+  try {
+    const popup = window.open(HILLTOPADS_DIRECT_LINK_URL, "_blank");
+    if (popup) {
+      try {
+        popup.opener = null;
+      } catch {
+        // Ignore cross-origin opener restriction.
+      }
+      return true;
+    }
+
+    const isInteractiveElement =
+      Boolean(target) &&
+      typeof (target as Element).closest === "function" &&
+      Boolean(
+        (target as Element).closest(
+          'a, button, input, select, textarea, label, summary, [role="button"]',
+        ),
+      );
+
+    if (!isInteractiveElement) {
+      window.location.assign(HILLTOPADS_DIRECT_LINK_URL);
+      return true;
+    }
+  } catch {
+    // Ignore navigation errors in synthetic test environments.
+  }
+
+  return false;
 }
 
 export function cleanupHilltopAdsOnRouteExit(): void {

@@ -21,6 +21,7 @@ import {
   HILLTOPADS_BLOG_SCRIPT_SRC,
   HILLTOPADS_BLOG_ZONES,
   HILLTOPADS_BLOG_ZONE_ID,
+  HILLTOPADS_DIRECT_LINK_COOLDOWN_MS,
   HILLTOPADS_DIRECT_LINK_URL,
   HILLTOPADS_DIRECT_LINK_ZONE_ID,
   HILLTOPADS_POPUNDER_SCRIPT_SRC,
@@ -33,6 +34,7 @@ import {
   createHilltopAdsScript,
   isBlogAdsRoute,
   normalizeBlogAdsPathname,
+  triggerHilltopAdsDirectLink,
   type HilltopAdsScriptElement,
 } from "@/lib/blog-ads";
 
@@ -177,7 +179,9 @@ describe("HilltopAds script builder and blog-only rendering", () => {
     );
     expect(html).toContain("<article>Konten artikel</article>");
     expect(html).toContain(`data-hilltopads-host="${HILLTOPADS_BLOG_ZONE_ID}"`);
+    expect(html).toContain(`data-hilltopads-direct-link="${HILLTOPADS_DIRECT_LINK_ZONE_ID}"`);
     expect(html).not.toContain("data-hilltopads-side-slot");
+    expect(html).not.toContain("Sponsor");
   });
 
   it("sets Referrer-Policy to no-referrer-when-downgrade only for /blog headers in next.config.ts", async () => {
@@ -247,31 +251,86 @@ describe("HilltopAds 728x90 referral banner", () => {
 describe("HilltopAds Direct Link zone 7709565", () => {
   beforeEach(() => {
     mockPathname.mockReturnValue("/blog");
+    vi.unstubAllGlobals();
   });
 
   it("defines the exact Direct Link URL and zone ID", () => {
     expect(HILLTOPADS_DIRECT_LINK_ZONE_ID).toBe("7709565");
     expect(HILLTOPADS_DIRECT_LINK_URL).toBe("https://motionless-bus.com/EIJSr8");
+    expect(HILLTOPADS_DIRECT_LINK_COOLDOWN_MS).toBe(60_000);
   });
 
-  it("renders BlogDirectLink only on public /blog routes with no-referrer-when-downgrade", () => {
+  it("renders transparent BlogDirectLink wrapper only on /blog without visible sponsor chrome", () => {
     mockPathname.mockReturnValue("/blog");
-    const blogHtml = renderToStaticMarkup(React.createElement(BlogDirectLink));
-    expect(blogHtml).toContain('data-hilltopads-direct-link="7709565"');
-    expect(blogHtml).toContain('data-hilltopads-zone="7709565"');
-    expect(blogHtml).toContain('href="https://motionless-bus.com/EIJSr8"');
-    expect(blogHtml).toContain('target="_blank"');
-    expect(blogHtml).toContain('rel="noopener sponsored"');
-    expect(blogHtml).toContain('referrerPolicy="no-referrer-when-downgrade"');
-
-    mockPathname.mockReturnValue("/blog/tutorial-css");
-    expect(renderToStaticMarkup(React.createElement(BlogDirectLink))).toContain(
-      'href="https://motionless-bus.com/EIJSr8"',
+    const blogHtml = renderToStaticMarkup(
+      React.createElement(
+        BlogDirectLink,
+        null,
+        React.createElement("p", null, "Artikel blog"),
+      ),
     );
+    expect(blogHtml).toContain('data-hilltopads-direct-link="7709565"');
+    expect(blogHtml).toContain("<p>Artikel blog</p>");
+    expect(blogHtml).not.toContain("Sponsor");
+    expect(blogHtml).not.toContain("Buka Penawaran");
 
     for (const path of ["/", "/courses", "/ai-tutor", "/playground", "/admin/blog"]) {
       mockPathname.mockReturnValue(path);
       expect(renderToStaticMarkup(React.createElement(BlogDirectLink))).toBe("");
     }
+  });
+
+  it("triggers Direct Link on /blog click with cooldown and ignores non-blog/header/footer clicks", () => {
+    const popupWindow = { opener: {} as unknown };
+    const openSpy = vi.fn(() => popupWindow);
+    const assignSpy = vi.fn();
+
+    vi.stubGlobal("window", {
+      location: { pathname: "/blog", assign: assignSpy },
+      open: openSpy,
+    });
+
+    // Click inside /blog opens Direct Link in new tab and clears opener
+    expect(triggerHilltopAdsDirectLink({ now: 1_000 })).toBe(true);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith("https://motionless-bus.com/EIJSr8", "_blank");
+    expect(popupWindow.opener).toBeNull();
+
+    // Immediate second click is debounced by cooldown
+    expect(triggerHilltopAdsDirectLink({ now: 5_000 })).toBe(false);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+
+    // Header / footer / referral banner clicks are ignored
+    const headerTarget = {
+      closest: vi.fn((selector: string) =>
+        selector.includes("header") ? {} : null,
+      ),
+    } as unknown as EventTarget;
+    expect(
+      triggerHilltopAdsDirectLink({ target: headerTarget, now: 100_000 }),
+    ).toBe(false);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+
+    // Click after cooldown triggers again
+    expect(triggerHilltopAdsDirectLink({ now: 100_000 })).toBe(true);
+    expect(openSpy).toHaveBeenCalledTimes(2);
+
+    // Non-blog path never triggers
+    vi.stubGlobal("window", {
+      location: { pathname: "/courses", assign: assignSpy },
+      open: openSpy,
+    });
+    expect(triggerHilltopAdsDirectLink({ now: 200_000 })).toBe(false);
+    expect(openSpy).toHaveBeenCalledTimes(2);
+    expect(assignSpy).not.toHaveBeenCalled();
+
+    // Popup blocked on non-interactive /blog area falls back to same-tab redirect
+    const blockedOpenSpy = vi.fn(() => null);
+    vi.stubGlobal("window", {
+      location: { pathname: "/blog/artikel-pertama", assign: assignSpy },
+      open: blockedOpenSpy,
+    });
+    expect(triggerHilltopAdsDirectLink({ now: 300_000 })).toBe(true);
+    expect(assignSpy).toHaveBeenCalledWith("https://motionless-bus.com/EIJSr8");
   });
 });
