@@ -251,6 +251,7 @@ export const TutorMessageList = React.memo(function TutorMessageList({
   loading,
   copiedId,
   forceScrollVersion,
+  bottomInset = 0,
   canQuickReply,
   onCopy,
   onRetry,
@@ -262,6 +263,7 @@ export const TutorMessageList = React.memo(function TutorMessageList({
   loading: boolean;
   copiedId: string | null;
   forceScrollVersion: number;
+  bottomInset?: number;
   canQuickReply: boolean;
   onCopy: (message: TutorMessage) => void;
   onRetry: () => void;
@@ -299,7 +301,7 @@ export const TutorMessageList = React.memo(function TutorMessageList({
         }
       });
     }
-  }, [messages, error, forceScrollVersion]);
+  }, [messages, error, forceScrollVersion, bottomInset]);
 
   React.useEffect(() => () => {
     if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
@@ -327,6 +329,7 @@ export const TutorMessageList = React.memo(function TutorMessageList({
         aria-relevant="additions"
         aria-label="Percakapan dengan LearnCode AI"
         className="h-full min-h-0 overflow-y-auto overscroll-contain px-3 py-3 sm:px-6 sm:py-5"
+        style={bottomInset > 0 ? { paddingBottom: bottomInset } : undefined}
       >
         {loading ? (
           <div className="mx-auto mb-4 flex max-w-[760px] items-center rounded-[8px] border border-line bg-surface px-4 py-3">
@@ -403,7 +406,8 @@ export const TutorMessageList = React.memo(function TutorMessageList({
           size="sm"
           variant="secondary"
           aria-label="Gulir ke pesan terbaru"
-          className="absolute bottom-4 right-4 z-10 h-9 rounded-full border-line-strong bg-surface/95 px-3.5 shadow-md backdrop-blur-xs sm:right-6"
+          className="absolute left-1/2 z-10 h-9 -translate-x-1/2 rounded-full border-line-strong bg-surface/95 px-3.5 shadow-md backdrop-blur-xs"
+          style={{ bottom: bottomInset + 8 }}
           onClick={() => {
             const node = scrollRef.current;
             if (!node) return;

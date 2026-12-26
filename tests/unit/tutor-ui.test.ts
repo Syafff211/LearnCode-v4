@@ -156,11 +156,11 @@ describe("AI Tutor SSR components", () => {
     expect(html).toContain("Apa yang ingin kamu pelajari hari ini?");
     expect(html).toContain("Jelaskan flexbox");
     expect(html).toContain("AI bisa keliru, periksa kembali jawabannya.");
-    expect(html).toContain('aria-label="Buka riwayat percakapan"');
+    expect(html).toContain('aria-label="Tampilkan atau sembunyikan riwayat percakapan"');
     // Removed clutter
     expect(html).not.toContain("Tanyakan sesuatu, pahami kode");
     expect(html).not.toContain("Riwayat percakapan hanya dapat diakses oleh akunmu.");
-    expect(html).not.toContain("Enter kirim · Shift+Enter baris baru");
+    expect(html).toContain('title="Enter kirim · Shift+Enter baris baru"');
     // Single quota display ("27/30") and single "+ Baru" action
     expect(html.match(/27\/30/g)?.length).toBe(1);
     expect(html.match(/aria-label="Percakapan baru"/g)?.length).toBe(1);

@@ -90,7 +90,6 @@ export const TutorComposer = React.memo(function TutorComposer({
 
   const [internalMessage, setInternalMessage] = React.useState("");
   const [internalCode, setInternalCode] = React.useState(() => initialCode.slice(0, 8000));
-  const [inputFocused, setInputFocused] = React.useState(false);
   const lastInitialCodeRef = React.useRef(initialCode);
   const languageTooltipId = React.useId();
 
@@ -190,7 +189,7 @@ export const TutorComposer = React.memo(function TutorComposer({
   }
 
   return (
-    <div className="shrink-0 border-t border-line bg-surface px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pt-2.5">
+    <div className="w-full px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pt-2.5">
       <div className="mx-auto w-full max-w-[760px]">
         {quota.level === "exhausted" ? (
           <p
@@ -299,8 +298,6 @@ export const TutorComposer = React.memo(function TutorComposer({
             id="ai-message"
             value={effectiveMessage}
             disabled={inputLocked}
-            onFocus={() => setInputFocused(true)}
-            onBlur={() => setInputFocused(false)}
             onChange={(event) => {
               setDraftMessage(event.target.value);
               if (formError) onClearFormError?.();
@@ -324,7 +321,7 @@ export const TutorComposer = React.memo(function TutorComposer({
             }
             maxLength={4000}
             rows={1}
-            className="min-h-10 max-h-[148px] resize-none border-0 bg-transparent px-1.5 py-1.5 text-base leading-relaxed shadow-none placeholder:text-muted focus-visible:ring-0 sm:text-[15px]"
+            className="min-h-10 max-h-[148px] resize-none border-0 bg-transparent px-1.5 py-1.5 text-base leading-relaxed shadow-none placeholder:text-muted focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[15px]"
           />
 
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
@@ -358,11 +355,6 @@ export const TutorComposer = React.memo(function TutorComposer({
                 )}
               </button>
 
-              {inputFocused ? (
-                <span className="hidden truncate text-xs text-muted md:inline">
-                  Enter kirim · Shift+Enter baris baru
-                </span>
-              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -511,7 +503,14 @@ export const TutorComposer = React.memo(function TutorComposer({
                   <span>Hentikan</span>
                 </Button>
               ) : (
-                <Button type="submit" size="sm" className="h-8 px-3" disabled={!canSubmit}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="h-8 px-3"
+                  disabled={!canSubmit}
+                  title="Enter kirim · Shift+Enter baris baru"
+                  aria-keyshortcuts="Enter"
+                >
                   <Send aria-hidden="true" />
                   <span>Kirim</span>
                 </Button>

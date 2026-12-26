@@ -19,6 +19,7 @@ import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { signOutAction } from "@/lib/actions/auth";
 import { cn, initials } from "@/lib/utils";
+import { AiTutorShellActionsContext } from "@/components/app/ai-tutor-shell-context";
 
 const navigationGroups: { label: string; items: { href: string; label: string; icon: LucideIcon }[] }[] = [
   {
@@ -182,10 +183,46 @@ export function LearningShell({
   email: string;
 }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = React.useState(false);
+  const isAiTutorPage = pathname === "/ai-tutor";
+  const [collapseState, setCollapseState] = React.useState({
+    pathname,
+    collapsed: isAiTutorPage,
+  });
+  const collapsed = collapseState.pathname === pathname ? collapseState.collapsed : isAiTutorPage;
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const currentTitle = pageTitle(pathname);
-  const isAiTutorPage = pathname === "/ai-tutor";
+
+  const shellActions = {
+    navigationToggle: (
+      <button
+        type="button"
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-[5px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text motion-reduce:transition-none"
+        aria-label="Buka atau ciutkan navigasi utama"
+        aria-expanded={mobileOpen || !collapsed}
+        title="Navigasi utama"
+        onClick={() => {
+          if (window.matchMedia("(min-width: 768px)").matches) {
+            setCollapseState({ pathname, collapsed: !collapsed });
+          } else {
+            setMobileOpen(true);
+          }
+        }}
+      >
+        <Menu className="size-[18px]" aria-hidden="true" />
+      </button>
+    ),
+    themeToggle: <ThemeToggle className="size-8" />,
+    accountAvatar: (
+      <Link
+        href="/settings"
+        aria-label={`Pengaturan akun ${name}`}
+        title={name}
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-ink transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+      >
+        {initials(name)}
+      </Link>
+    ),
+  };
 
   return (
     <div className={cn(
@@ -218,48 +255,48 @@ export function LearningShell({
       </aside>
 
       <div className={cn("flex min-h-dvh min-w-0 flex-col", isAiTutorPage && "h-dvh min-h-0 overflow-hidden")}>
-        <header className="sticky top-0 z-30 flex h-[4.875rem] shrink-0 items-center gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:px-6 lg:px-8">
-          <button
-            type="button"
-            className="inline-flex size-9 items-center justify-center rounded-[5px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text md:hidden"
-            aria-label="Buka navigasi"
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen(true)}
-          >
-            <Menu className="size-[18px]" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="hidden size-9 items-center justify-center rounded-[5px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text md:inline-flex"
-            aria-label={collapsed ? "Perluas navigasi" : "Ciutkan navigasi"}
-            aria-expanded={!collapsed}
-            onClick={() => setCollapsed((value) => !value)}
-          >
-            <Menu className="size-[18px]" aria-hidden="true" />
-          </button>
-          {!isAiTutorPage ? (
-            <>
-              <span aria-hidden="true" className="hidden h-7 w-px bg-line sm:block" />
-              <span className="truncate text-sm text-ink-soft">{currentTitle}</span>
-            </>
-          ) : null}
-          <div className="ml-auto flex items-center gap-2">
-            <ThemeToggle />
-            <Link
-              href="/settings"
-              aria-label={`Pengaturan akun ${name}`}
-              title={name}
-              className="flex size-9 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-ink transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+        {!isAiTutorPage ? (
+          <header className="sticky top-0 z-30 flex h-[4.875rem] shrink-0 items-center gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+            <button
+              type="button"
+              className="inline-flex size-9 items-center justify-center rounded-[5px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text md:hidden"
+              aria-label="Buka navigasi"
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen(true)}
             >
-              {initials(name)}
-            </Link>
-          </div>
-        </header>
+              <Menu className="size-[18px]" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="hidden size-9 items-center justify-center rounded-[5px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text md:inline-flex"
+              aria-label={collapsed ? "Perluas navigasi" : "Ciutkan navigasi"}
+              aria-expanded={!collapsed}
+              onClick={() => setCollapseState({ pathname, collapsed: !collapsed })}
+            >
+              <Menu className="size-[18px]" aria-hidden="true" />
+            </button>
+            <span aria-hidden="true" className="hidden h-7 w-px bg-line sm:block" />
+            <span className="truncate text-sm text-ink-soft">{currentTitle}</span>
+            <div className="ml-auto flex items-center gap-2">
+              <ThemeToggle />
+              <Link
+                href="/settings"
+                aria-label={`Pengaturan akun ${name}`}
+                title={name}
+                className="flex size-9 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-ink transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              >
+                {initials(name)}
+              </Link>
+            </div>
+          </header>
+        ) : null}
         <main
           id="main-content"
           className={cn("min-w-0 flex-1", isAiTutorPage && "min-h-0 overflow-hidden")}
         >
-          {children}
+          <AiTutorShellActionsContext.Provider value={shellActions}>
+            {children}
+          </AiTutorShellActionsContext.Provider>
         </main>
       </div>
     </div>
