@@ -10,7 +10,7 @@ test.describe("public catalogue", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: /Belajar coding dengan membangun sesuatu/i,
+        name: /Bangun website pertamamu/i,
       }),
     ).toBeVisible();
     await expect(page.getByText("Learn by doing. Understand with AI.").first()).toBeVisible();
@@ -25,7 +25,7 @@ test.describe("public catalogue", () => {
   test("courses page lists the three real courses", async ({ page }) => {
     await page.goto("/courses");
     await expect(
-      page.getByRole("heading", { level: 1, name: /fondasi/i }),
+      page.getByRole("heading", { level: 1, name: /Belajar web, langkah demi langkah/i }),
     ).toBeVisible();
 
     await expect(page.getByRole("link", { name: /HTML Fundamentals/i }).first()).toBeVisible();
@@ -72,7 +72,7 @@ test.describe("landing intro video", () => {
     await page.reload();
     await expect(intro).toHaveCount(0);
     await expect(
-      page.getByRole("heading", { level: 1, name: /Belajar coding dengan membangun sesuatu/i }),
+      page.getByRole("heading", { level: 1, name: /Bangun website pertamamu/i }),
     ).toBeVisible();
   });
 

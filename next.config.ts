@@ -19,6 +19,8 @@ const configuredSupabaseImagePattern = (() => {
 })();
 
 const nextConfig: NextConfig = {
+  // Arena's port-prefixed preview hosts use this suffix for dev HMR origins.
+  allowedDevOrigins: ["*.e2b.app"],
   reactStrictMode: true,
   poweredByHeader: false,
   images: {

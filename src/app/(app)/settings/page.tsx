@@ -24,8 +24,7 @@ export default async function SettingsPage() {
         <p className="eyebrow">Akun</p>
         <h1 className="display-section mt-2">Pengaturan</h1>
         <p className="lead mt-3 text-base">
-          Data profil disimpan di tabel <code className="font-mono text-sm">profiles</code> dengan
-          Row Level Security: hanya kamu yang bisa membaca dan mengubahnya.
+          Kelola informasi akun dan preferensi belajarmu di sini.
         </p>
       </header>
 
