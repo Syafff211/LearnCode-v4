@@ -143,10 +143,12 @@ describe("AI Tutor SSR components", () => {
       }),
     );
 
-    expect(html).toContain("LearnCode AI");
     expect(html).toContain("AI Tutor");
-    expect(html).toContain("h-12");
-    expect(html).toContain("Lainnya");
+    expect(html).toContain("AI aktif");
+    expect(html).toContain("h-[52px]");
+    expect(html).toContain('aria-label="Mode AI Tutor: Tanya"');
+    expect(html).toContain("max-w-[760px]");
+    expect(html.indexOf("<form") < html.indexOf('aria-label="Mode AI Tutor: Tanya"')).toBe(true);
     expect(html).toContain("Lesson");
     expect(html).toContain("ID");
     expect(html).toContain("EN");
@@ -154,21 +156,20 @@ describe("AI Tutor SSR components", () => {
     expect(html).toContain("Apa yang ingin kamu pelajari hari ini?");
     expect(html).toContain("Jelaskan flexbox");
     expect(html).toContain("AI bisa keliru, periksa kembali jawabannya.");
-    expect(html).toContain("Cari riwayat");
-    expect(html).toContain("Riwayat hanya bisa diakses akunmu");
+    expect(html).toContain('aria-label="Buka riwayat percakapan"');
     // Removed clutter
     expect(html).not.toContain("Tanyakan sesuatu, pahami kode");
     expect(html).not.toContain("Riwayat percakapan hanya dapat diakses oleh akunmu.");
     expect(html).not.toContain("Enter kirim · Shift+Enter baris baru");
     // Single quota display ("27/30") and single "+ Baru" action
     expect(html.match(/27\/30/g)?.length).toBe(1);
-    expect(html.match(/<span>Baru<\/span>/g)?.length).toBe(1);
+    expect(html.match(/aria-label="Percakapan baru"/g)?.length).toBe(1);
     // Never renders fullscreen global loading screen
     expect(html).not.toContain('data-loading-screen="true"');
     expect(html).not.toContain("/loading.gif");
   });
 
-  it("renders TutorModeToolbar with 5 primary chips, Lainnya menu, and external help button", () => {
+  it("renders TutorModeToolbar as a single selector with all modes and a guide menu", () => {
     const html = renderToStaticMarkup(
       React.createElement(TutorModeToolbar, {
         mode: "free_chat",
@@ -177,14 +178,10 @@ describe("AI Tutor SSR components", () => {
       }),
     );
 
+    expect(html).toContain('aria-label="Mode AI Tutor: Tanya"');
+    expect(html.match(/aria-label="Mode AI Tutor:/g)?.length).toBe(1);
     expect(html).toContain("Tanya");
-    expect(html).toContain("Jelaskan kode");
-    expect(html).toContain("Debug");
-    expect(html).toContain("Hint");
-    expect(html).toContain("Latihan");
-    expect(html).toContain("Lainnya");
     expect(html).toContain('aria-label="Panduan semua mode AI Tutor"');
-    expect(html).toContain("bg-gradient-to-l from-canvas");
   });
 
   it("renders readable user & AI messages with icon-only copy controls, code copy, and safe tables", () => {
@@ -224,6 +221,7 @@ describe("AI Tutor SSR components", () => {
     expect(html).toContain("Salin kode");
     expect(html).toContain("CSS");
     expect(html).toContain("<table");
+    expect(html).not.toContain("border-l-2 border-accent/25");
   });
 
   it("disables textarea and Send in TutorComposer when quota is exhausted or textarea is empty", () => {
@@ -233,6 +231,7 @@ describe("AI Tutor SSR components", () => {
         onMessageChange: () => {},
         onSubmit: () => {},
         mode: "free_chat",
+        onModeChange: () => {},
         streaming: false,
         onStop: () => {},
         aiConfigured: true,
@@ -264,6 +263,7 @@ describe("AI Tutor SSR components", () => {
         onMessageChange: () => {},
         onSubmit: () => {},
         mode: "debug_code",
+        onModeChange: () => {},
         streaming: false,
         onStop: () => {},
         aiConfigured: true,

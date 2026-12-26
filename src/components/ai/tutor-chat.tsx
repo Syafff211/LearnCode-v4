@@ -15,7 +15,6 @@ import { toast } from "sonner";
 import { TutorComposer, type TutorComposerHandle } from "@/components/ai/tutor-composer";
 import { TutorConversationSidebar } from "@/components/ai/tutor-conversation-sidebar";
 import { TutorMessageList } from "@/components/ai/tutor-message-list";
-import { TutorModeToolbar } from "@/components/ai/tutor-mode-toolbar";
 import { TutorQuotaControl } from "@/components/ai/tutor-quota-control";
 import type {
   TutorConversation,
@@ -135,7 +134,7 @@ export function TutorChat({
   const [formError, setFormError] = React.useState<string | null>(null);
   const [loadingConversation, setLoadingConversation] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
-  const [sidebarOpen, setSidebarOpen] = React.useState(!embedded);
+  const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [conversationSearch, setConversationSearch] = React.useState("");
   const [historySearching, setHistorySearching] = React.useState(false);
   const [historyError, setHistoryError] = React.useState<string | null>(null);
@@ -166,6 +165,18 @@ export function TutorChat({
   React.useEffect(() => {
     activeIdRef.current = activeId;
   }, [activeId]);
+
+  React.useEffect(() => {
+    if (embedded) return;
+    const wideScreen = window.matchMedia("(min-width: 1200px)");
+    const syncSidebarToViewport = () => setSidebarOpen(wideScreen.matches);
+    const initialSync = window.requestAnimationFrame(syncSidebarToViewport);
+    wideScreen.addEventListener("change", syncSidebarToViewport);
+    return () => {
+      window.cancelAnimationFrame(initialSync);
+      wideScreen.removeEventListener("change", syncSidebarToViewport);
+    };
+  }, [embedded]);
 
   const remaining = Math.max(0, dailyLimit - used);
   const visibleConversations = conversationSearch.trim()
@@ -1078,7 +1089,7 @@ export function TutorChat({
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-canvas text-ink">
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-2.5 sm:px-4">
+      <header className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-2.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           {!embedded ? (
             <>
@@ -1088,7 +1099,7 @@ export function TutorChat({
                 aria-label={sidebarOpen ? "Sembunyikan riwayat percakapan" : "Tampilkan riwayat percakapan"}
                 aria-expanded={sidebarOpen}
                 title={sidebarOpen ? "Sembunyikan sidebar" : "Tampilkan sidebar"}
-                className="hidden size-8 shrink-0 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text lg:inline-flex motion-reduce:transition-none"
+                className="hidden size-8 shrink-0 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text min-[1200px]:inline-flex motion-reduce:transition-none"
               >
                 {sidebarOpen ? (
                   <PanelLeftClose className="size-4" aria-hidden="true" />
@@ -1101,7 +1112,7 @@ export function TutorChat({
                 onClick={() => setHistoryOpen(true)}
                 aria-label="Buka riwayat percakapan"
                 title="Riwayat percakapan"
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text lg:hidden motion-reduce:transition-none"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text min-[1200px]:hidden motion-reduce:transition-none"
               >
                 <History className="size-4" aria-hidden="true" />
               </button>
@@ -1118,12 +1129,7 @@ export function TutorChat({
           </span>
 
           <div className="flex min-w-0 items-center gap-2">
-            <BrandHeading
-              className={cn(
-                "truncate font-sans text-sm font-semibold text-ink",
-                !embedded && "sr-only",
-              )}
-            >
+            <BrandHeading className="truncate font-sans text-sm font-semibold text-ink">
               {embedded ? "LearnCode AI" : "AI Tutor"}
             </BrandHeading>
             <span
@@ -1159,7 +1165,7 @@ export function TutorChat({
               className="h-8 px-2.5"
             >
               <Plus aria-hidden="true" />
-              <span>Baru</span>
+              <span className="hidden sm:inline">Baru</span>
             </Button>
           ) : null}
 
@@ -1179,7 +1185,7 @@ export function TutorChat({
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {!embedded && sidebarOpen ? (
           <aside
-            className="hidden min-h-0 w-[17rem] shrink-0 border-r border-line lg:flex"
+            className="hidden min-h-0 w-[17rem] shrink-0 border-r border-line min-[1200px]:flex"
             aria-label="Riwayat percakapan"
           >
             <TutorConversationSidebar
@@ -1200,11 +1206,6 @@ export function TutorChat({
         ) : null}
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <TutorModeToolbar
-            mode={mode}
-            disabled={streaming}
-            onModeChange={chooseMode}
-          />
           <TutorMessageList
             messages={messages}
             error={error}
@@ -1221,6 +1222,7 @@ export function TutorChat({
             composerRef={composerRef}
             onSubmitDraft={handleSubmitDraft}
             mode={mode}
+            onModeChange={chooseMode}
             streaming={streaming}
             onStop={handleStop}
             aiConfigured={aiConfigured}

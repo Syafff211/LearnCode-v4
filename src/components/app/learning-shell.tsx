@@ -185,10 +185,12 @@ export function LearningShell({
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const currentTitle = pageTitle(pathname);
+  const isAiTutorPage = pathname === "/ai-tutor";
 
   return (
     <div className={cn(
       "min-h-dvh bg-canvas md:grid",
+      isAiTutorPage && "h-dvh overflow-hidden",
       collapsed ? "md:grid-cols-[4.5rem_minmax(0,1fr)]" : "md:grid-cols-[16rem_minmax(0,1fr)]",
     )}>
       {mobileOpen ? (
@@ -215,7 +217,7 @@ export function LearningShell({
         />
       </aside>
 
-      <div className="flex min-h-dvh min-w-0 flex-col">
+      <div className={cn("flex min-h-dvh min-w-0 flex-col", isAiTutorPage && "h-dvh min-h-0 overflow-hidden")}>
         <header className="sticky top-0 z-30 flex h-[4.875rem] shrink-0 items-center gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:px-6 lg:px-8">
           <button
             type="button"
@@ -235,8 +237,12 @@ export function LearningShell({
           >
             <Menu className="size-[18px]" aria-hidden="true" />
           </button>
-          <span aria-hidden="true" className="hidden h-7 w-px bg-line sm:block" />
-          <span className="truncate text-sm text-ink-soft">{currentTitle}</span>
+          {!isAiTutorPage ? (
+            <>
+              <span aria-hidden="true" className="hidden h-7 w-px bg-line sm:block" />
+              <span className="truncate text-sm text-ink-soft">{currentTitle}</span>
+            </>
+          ) : null}
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
             <Link
@@ -249,7 +255,12 @@ export function LearningShell({
             </Link>
           </div>
         </header>
-        <main id="main-content" className="min-w-0 flex-1">{children}</main>
+        <main
+          id="main-content"
+          className={cn("min-w-0 flex-1", isAiTutorPage && "min-h-0 overflow-hidden")}
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

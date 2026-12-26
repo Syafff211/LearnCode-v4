@@ -209,7 +209,7 @@ const TutorMessageRow = React.memo(function TutorMessageRow({
           </button>
         ) : null}
       </div>
-      <div className="w-full min-w-0 overflow-x-auto border-l-2 border-accent/25 pl-3.5 sm:pl-4">
+      <div className="w-full min-w-0 overflow-x-auto">
         {message.content ? (
           <MessageContent content={message.content} />
         ) : message.streaming ? (
@@ -218,9 +218,9 @@ const TutorMessageRow = React.memo(function TutorMessageRow({
             role="status"
           >
             <span className="flex items-center gap-1" aria-hidden="true">
-              <span className="size-1.5 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
-              <span className="size-1.5 animate-pulse rounded-full bg-accent [animation-delay:150ms] motion-reduce:animate-none" />
-              <span className="size-1.5 animate-pulse rounded-full bg-accent [animation-delay:300ms] motion-reduce:animate-none" />
+              <span className="typing-dot size-1.5 rounded-full bg-accent" />
+              <span className="typing-dot size-1.5 rounded-full bg-accent" />
+              <span className="typing-dot size-1.5 rounded-full bg-accent" />
             </span>
             <span>AI Tutor sedang menyusun jawaban…</span>
           </div>
@@ -329,13 +329,13 @@ export const TutorMessageList = React.memo(function TutorMessageList({
         className="h-full min-h-0 overflow-y-auto overscroll-contain px-3 py-3 sm:px-6 sm:py-5"
       >
         {loading ? (
-          <div className="mx-auto mb-4 flex max-w-3xl items-center rounded-[8px] border border-line bg-surface px-4 py-3">
+          <div className="mx-auto mb-4 flex max-w-[760px] items-center rounded-[8px] border border-line bg-surface px-4 py-3">
             <LoadingIndicator label="Memuat riwayat percakapan…" />
           </div>
         ) : null}
 
         {messages.length === 0 && !loading ? (
-          <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center py-2 text-center sm:py-4">
+          <div className="mx-auto flex min-h-full max-w-[760px] flex-col items-center justify-center py-2 text-center sm:py-4">
             <h2 className="font-display text-xl font-semibold tracking-tight text-ink sm:text-2xl">
               Apa yang ingin kamu pelajari hari ini?
             </h2>
@@ -360,7 +360,7 @@ export const TutorMessageList = React.memo(function TutorMessageList({
         ) : null}
 
         {messages.length > 0 ? (
-          <ol className="mx-auto flex max-w-3xl flex-col gap-5 pb-14 sm:gap-6 sm:pb-16">
+          <ol className="mx-auto flex max-w-[760px] flex-col gap-5 pb-14 sm:gap-6 sm:pb-16">
             {messages.map((message) => (
               <TutorMessageRow
                 key={message.id}
@@ -375,7 +375,7 @@ export const TutorMessageList = React.memo(function TutorMessageList({
         {error ? (
           <div
             role="alert"
-            className="mx-auto mt-3 max-w-3xl rounded-[8px] border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-ink"
+            className="mx-auto mt-3 max-w-[760px] rounded-[8px] border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-ink"
           >
             <p>{error.message}</p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
