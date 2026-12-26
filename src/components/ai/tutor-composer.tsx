@@ -256,6 +256,7 @@ export const TutorComposer = React.memo(function TutorComposer({
                     type="button"
                     onClick={() => {
                       setDraftCode("");
+                      onToggleCode();
                       if (formError) onClearFormError?.();
                     }}
                     disabled={!effectiveCode || inputLocked}

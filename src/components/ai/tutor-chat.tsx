@@ -671,7 +671,7 @@ export function TutorChat({
             streaming: true,
           },
         ]);
-        if (!messageOverride) composerRef.current?.setMessage("");
+        composerRef.current?.setMessage("");
       } else {
         if (currentDraft.message.trim() === payload.message.trim()) {
           composerRef.current?.setMessage("");
@@ -1108,13 +1108,23 @@ export function TutorChat({
             </>
           ) : null}
 
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-[6px] bg-accent-soft">
+          <span
+            className={cn(
+              "flex size-7 shrink-0 items-center justify-center rounded-[6px] bg-accent-soft",
+              !embedded && "hidden",
+            )}
+          >
             <Sparkles className="size-3.5 text-accent-text" aria-hidden="true" />
           </span>
 
           <div className="flex min-w-0 items-center gap-2">
-            <BrandHeading className="truncate font-sans text-sm font-semibold text-ink">
-              LearnCode AI
+            <BrandHeading
+              className={cn(
+                "truncate font-sans text-sm font-semibold text-ink",
+                !embedded && "sr-only",
+              )}
+            >
+              {embedded ? "LearnCode AI" : "AI Tutor"}
             </BrandHeading>
             <span
               className={cn(
@@ -1131,7 +1141,7 @@ export function TutorChat({
                 className={cn("size-1.5 rounded-full", aiConfigured ? "bg-ok" : "bg-highlight")}
                 aria-hidden="true"
               />
-              <span>{aiConfigured ? "AI Tutor" : "Offline"}</span>
+              <span>{aiConfigured ? (embedded ? "AI Tutor" : "AI aktif") : "Offline"}</span>
             </span>
           </div>
         </div>
