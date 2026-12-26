@@ -26,20 +26,6 @@ export const metadata: Metadata = {
   title: "Dashboard",
 };
 
-function greeting(): string {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      hour: "2-digit",
-      hour12: false,
-      timeZone: "Asia/Jakarta",
-    }).format(new Date()),
-  );
-  if (hour < 11) return "Selamat pagi";
-  if (hour < 15) return "Selamat siang";
-  if (hour < 19) return "Selamat sore";
-  return "Selamat malam";
-}
-
 function todayLabel(): string {
   return new Intl.DateTimeFormat("id-ID", {
     weekday: "long",
@@ -115,88 +101,102 @@ export default async function DashboardPage() {
   const firstName = (profile.full_name || user.email?.split("@")[0] || "Pelajar").split(" ")[0];
   const hasAnyProgress = data.inProgress.length > 0 || data.completed.length > 0;
   const activeCourses = data.inProgress;
+  const coursesStarted = data.courses.filter(
+    (course) => course.completedCount > 0 || course.attemptsCount > 0 || course.certificate,
+  ).length;
+  const lessonsCompleted = data.courses.reduce((total, course) => total + course.completedCount, 0);
+  const totalLessons = data.courses.reduce((total, course) => total + course.totalLessons, 0);
   const recommendedCourse = data.recommended
     ? data.courses.find((course) => course.course.title === data.recommended?.context)
     : undefined;
+  const stats = [
+    { label: "Kursus dipelajari", value: coursesStarted, detail: "kursus dimulai", icon: BookOpen },
+    { label: "Lesson selesai", value: lessonsCompleted, detail: `dari ${totalLessons} lesson`, icon: Check },
+    { label: "Kursus selesai", value: data.completed.length, detail: "siap jadi sertifikat", icon: GraduationCap },
+    { label: "Sertifikat", value: data.certificates.length, detail: "terbit di akunmu", icon: Award },
+  ];
 
   return (
     <div className="container-lc py-8 sm:py-10 lg:py-12">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="eyebrow">Dashboard · {todayLabel()}</p>
-          <h1 className="display-section mt-2">
-            {greeting()}, {firstName}.
-          </h1>
+          <h1 className="display-section mt-2">Selamat datang, {firstName}</h1>
           <p className="mt-2 text-sm text-muted">
             {hasAnyProgress
-              ? "Lanjutkan dari titik terakhir, atau buka lesson berikutnya."
-              : "Belum ada progress. Mulai dari lesson pertama—tidak perlu menyiapkan apa pun."}
+              ? "Pertahankan momentum belajarmu dan lanjutkan dari langkah terakhir."
+              : "Mulai belajar hari ini. Progress dan pencapaianmu akan tersimpan di sini."}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button asChild variant="secondary" size="sm">
-            <Link href="/courses">
-              <BookOpen aria-hidden="true" />
-              Katalog kursus
-            </Link>
-          </Button>
-        </div>
+        <Button asChild variant="secondary" size="sm">
+          <Link href="/courses">
+            <BookOpen aria-hidden="true" />
+            Jelajahi kursus
+          </Link>
+        </Button>
       </div>
 
+      <section aria-label="Ringkasan belajar" className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map(({ label, value, detail, icon: Icon }) => (
+          <div key={label} className="flex min-h-[6rem] items-center gap-3 rounded-[8px] border border-line bg-surface p-4 sm:p-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-[7px] bg-accent-soft text-accent-text">
+              <Icon className="size-[18px]" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-2xl font-semibold leading-none text-ink">{value}</p>
+              <p className="mt-1.5 truncate text-sm font-medium text-ink-soft">{label}</p>
+              <p className="mt-0.5 text-xs text-muted">{detail}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="mt-5 flex flex-col gap-4 rounded-[8px] border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-[7px] bg-surface-2 text-muted">
+            <Award className="size-[18px]" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-ink">Sertifikat LearnCode</p>
+            <p className="mt-1 max-w-2xl text-sm text-muted">
+              Selesaikan lesson dan lulus quiz untuk mendapatkan sertifikat yang dapat diverifikasi.
+            </p>
+          </div>
+        </div>
+        <Button asChild variant="secondary" size="sm" className="shrink-0">
+          <Link href="/dashboard/certificates">
+            Lihat sertifikat
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
+      </section>
+
       {!hasAnyProgress ? (
-        <section className="mt-8 overflow-hidden rounded-[8px] border border-line bg-surface">
-          <div className="grid gap-0 lg:grid-cols-[1.4fr_1fr]">
-            <div className="p-6 sm:p-8">
-              <p className="eyebrow">Mulai di sini</p>
-              <h2 className="display-title mt-3 max-w-[22ch]">
-                {data.recommended?.title ?? "Pilih kursus pertamamu"}
-              </h2>
-              <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted">
-                {data.recommended
-                  ? `${data.recommended.context} · mulai dari lesson pertama dan lanjutkan sesuai waktumu.`
-                  : "Jelajahi katalog untuk memilih materi yang ingin kamu pelajari."}
-              </p>
-              <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-                <Button asChild>
-                  <Link href={data.recommended?.href ?? "/courses"}>
-                    {data.recommended ? "Mulai lesson" : "Jelajahi kursus"}
-                    <ArrowRight aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button asChild variant="secondary">
-                  <Link href="/playground">Coba playground</Link>
-                </Button>
-              </div>
+        <section className="mt-8">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="eyebrow">Ruang belajar</p>
+              <h2 className="display-title mt-1">Kursus kamu</h2>
             </div>
-            <div className="border-t border-line bg-surface-2/60 p-6 sm:p-8 lg:border-l lg:border-t-0">
-              <p className="eyebrow">Jalur yang disarankan</p>
-              <ul className="mt-4 space-y-4">
-                {data.courses.map((course, index) => (
-                  <li key={course.course.slug}>
-                    <Link
-                      href={`/courses/${course.course.slug}`}
-                      className="group flex items-start gap-3"
-                    >
-                      <span className="mt-0.5 font-mono text-[11px] text-muted">
-                        0{index + 1}
-                      </span>
-                      <span className="flex-1">
-                        <span className="block text-sm font-medium text-ink group-hover:text-accent-text">
-                          {course.course.title}
-                        </span>
-                        <span className="mt-0.5 block text-xs text-muted">
-                          {course.totalLessons} lesson · {course.course.level}
-                        </span>
-                      </span>
-                      <ArrowUpRight className="size-3.5 text-muted transition-colors group-hover:text-accent-text" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-6 border-t border-line pt-4 text-xs leading-relaxed text-muted">
-                Progress dan hasil quiz tersimpan di akunmu; syarat sertifikat diperiksa di server.
-              </p>
-            </div>
+            <Link href="/courses" className="inline-flex items-center gap-1.5 text-sm text-accent-text hover:underline">
+              Lihat katalog
+              <ArrowUpRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="flex min-h-[17rem] flex-col items-center justify-center rounded-[8px] border border-dashed border-line-strong bg-surface px-6 py-10 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-muted">
+              <GraduationCap className="size-6" aria-hidden="true" />
+            </span>
+            <h3 className="mt-4 text-base font-semibold text-ink">Belum ada kursus</h3>
+            <p className="mt-1 max-w-md text-sm text-muted">
+              Pilih kursus untuk mulai belajar. Progress lesson dan hasil quiz akan tersimpan otomatis.
+            </p>
+            <Button asChild className="mt-5">
+              <Link href="/courses">
+                Jelajahi kursus
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
         </section>
       ) : (

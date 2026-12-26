@@ -14,6 +14,7 @@ import {
   shouldShowIntroVideo,
   type IntroVideoFrequency,
 } from "@/lib/intro-video";
+import { acquireBodyScrollLock } from "@/lib/scroll-lock";
 import { cn } from "@/lib/utils";
 
 type IntroState = "hidden" | "playing";
@@ -136,9 +137,7 @@ export function LandingIntroVideo({
   React.useEffect(() => {
     if (state === "hidden") return;
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
+    const releaseScrollLock = acquireBodyScrollLock();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -149,7 +148,7 @@ export function LandingIntroVideo({
     skipRef.current?.focus();
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [state, close]);
