@@ -10,12 +10,12 @@ test.describe("public catalogue", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: /Bangun website pertamamu/i,
+        name: /Belajar coding dengan membangun sesuatu/i,
       }),
     ).toBeVisible();
     await expect(page.getByText("Learn by doing. Understand with AI.").first()).toBeVisible();
 
-    await expect(page.getByRole("link", { name: /Jelajahi Kursus/i }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /Lihat kursus/i }).first()).toBeVisible();
 
     // No fake social proof or decorative statistic blocks.
     const body = await page.locator("body").innerText();
@@ -72,7 +72,7 @@ test.describe("landing intro video", () => {
     await page.reload();
     await expect(intro).toHaveCount(0);
     await expect(
-      page.getByRole("heading", { level: 1, name: /Bangun website pertamamu/i }),
+      page.getByRole("heading", { level: 1, name: /Belajar coding dengan membangun sesuatu/i }),
     ).toBeVisible();
   });
 

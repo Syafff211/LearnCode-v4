@@ -113,12 +113,23 @@ export default async function CoursesPage() {
               </ol>
             </div>
 
-            <dl className="grid grid-cols-3 gap-2 sm:gap-3 lg:w-[22rem]">
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-[0.8fr_0.8fr_1.4fr] sm:gap-3 lg:w-[24rem]">
               {summary.map(({ label, value, icon: Icon }) => (
-                <div key={label} className="rounded-[8px] border border-line bg-surface/80 p-3 sm:p-4">
+                <div
+                  key={label}
+                  className={`${label === "Total belajar" ? "col-span-2 sm:col-span-1" : ""} rounded-[8px] border border-line bg-surface/80 p-3 sm:p-4`}
+                >
                   <Icon className="size-4 text-accent-text" aria-hidden="true" />
                   <dt className="mt-3 text-[11px] text-muted sm:text-xs">{label}</dt>
-                  <dd className="mt-0.5 font-display text-xl font-semibold text-ink sm:text-2xl">{value}</dd>
+                  <dd
+                    className={`mt-0.5 font-display font-semibold text-ink ${
+                      label === "Total belajar"
+                        ? "whitespace-nowrap text-lg sm:text-xl"
+                        : "text-xl sm:text-2xl"
+                    }`}
+                  >
+                    {value}
+                  </dd>
                 </div>
               ))}
             </dl>

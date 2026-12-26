@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { ArrowRight, Award, BookOpen, CheckCircle2, Code2, Sparkles } from "lucide-react";
 
 import { CourseCard } from "@/components/marketing/course-card";
-import { HeroEditor } from "@/components/marketing/hero-editor";
 import { IntroReplayButton, LandingIntroVideo } from "@/components/marketing/intro-video";
 import { JsonLd } from "@/components/seo/json-ld";
 import { Button } from "@/components/ui/button";
@@ -34,12 +33,6 @@ export const metadata: Metadata = {
       "Bangun website sambil belajar HTML, CSS, dan JavaScript lewat lesson praktik, playground, quiz, dan AI Tutor.",
   },
 };
-
-const skillPills = [
-  { label: "HTML", dot: "bg-[#e34f26]" },
-  { label: "CSS", dot: "bg-[#1572b6]" },
-  { label: "JavaScript", dot: "bg-[#d8b913]" },
-];
 
 const learningSteps = [
   {
@@ -95,34 +88,15 @@ export default async function LandingPage() {
         }}
       />
 
-      <section className="relative isolate overflow-hidden border-b border-line">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-32 -top-36 -z-10 size-[34rem] rounded-full bg-accent-soft/70 blur-3xl"
-        />
-        <div className="container-lc grid items-center gap-10 py-10 sm:py-14 lg:grid-cols-[0.92fr_1.08fr] lg:gap-12 lg:py-16">
-          <div className="relative z-10">
-            <p className="eyebrow">Belajar frontend dengan praktik nyata</p>
-            <h1 className="display-hero mt-4 max-w-[13ch]">
-              Bangun website pertamamu.
+      <section className="border-b border-line">
+        <div className="container-lc grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_0.92fr] lg:gap-14 lg:py-20">
+          <div>
+            <h1 className="display-hero mt-0 max-w-[15ch]">
+              Belajar coding dengan membangun sesuatu.
             </h1>
-            <p className="lead mt-5 max-w-[45ch]">
-              Pelajari HTML, CSS, dan JavaScript sambil langsung melihat hasil kodemu.
-              Mulai dari dasar, lanjut sesuai ritmemu.
+            <p className="lead mt-5 max-w-[46ch]">
+              Belajar HTML, CSS, dan JavaScript lewat praktik.
             </p>
-
-            <ul aria-label="Teknologi yang dipelajari" className="mt-5 flex flex-wrap gap-2">
-              {skillPills.map(({ label, dot }) => (
-                <li
-                  key={label}
-                  className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/90 px-3 py-1.5 text-xs font-medium text-ink-soft"
-                >
-                  <span className={`size-2 rounded-full ${dot}`} aria-hidden="true" />
-                  {label}
-                </li>
-              ))}
-            </ul>
-
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg" className="justify-center">
                 <Link href="/register">
@@ -131,22 +105,32 @@ export default async function LandingPage() {
                 </Link>
               </Button>
               <Button asChild size="lg" variant="secondary" className="justify-center">
-                <Link href="#kursus">Jelajahi Kursus</Link>
+                <Link href="#kursus">Lihat kursus</Link>
               </Button>
             </div>
             {introSrc ? (
-              <div className="mt-3">
+              <div className="mt-4">
                 <IntroReplayButton />
               </div>
             ) : null}
           </div>
 
-          <div className="relative min-w-0 lg:-mr-3">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-4 -z-10 rounded-[18px] bg-gradient-to-br from-accent-soft/70 via-transparent to-[#fff1e8]/70 blur-xl dark:to-[#3a241d]/50"
-            />
-            <HeroEditor />
+          <div className="rounded-[8px] border border-line bg-surface p-5 sm:p-6">
+            <p className="eyebrow">Alur belajar</p>
+            <ol className="mt-4 divide-y divide-line border-y border-line">
+              <li className="flex items-center gap-3 py-4">
+                <BookOpen className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+                <span className="text-sm font-medium text-ink">Pahami</span>
+              </li>
+              <li className="flex items-center gap-3 py-4">
+                <Code2 className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+                <span className="text-sm font-medium text-ink">Praktik</span>
+              </li>
+              <li className="flex items-center gap-3 py-4">
+                <CheckCircle2 className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
+                <span className="text-sm font-medium text-ink">Lanjutkan</span>
+              </li>
+            </ol>
           </div>
         </div>
       </section>
