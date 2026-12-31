@@ -7,6 +7,7 @@ import {
   Award,
   BookOpen,
   Code2,
+  Globe2,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -35,6 +36,7 @@ const navigationGroups: { label: string; items: { href: string; label: string; i
     items: [
       { href: "/ai-tutor", label: "AI Tutor", icon: Sparkles },
       { href: "/playground", label: "Playground", icon: Code2 },
+      { href: "/webku", label: "WebKu", icon: Globe2 },
     ],
   },
 ];
@@ -105,7 +107,7 @@ function SidebarContent({
                       aria-current={active ? "page" : undefined}
                       title={collapsed ? label : undefined}
                       className={cn(
-                        "flex min-h-10 items-center gap-3 rounded-[6px] px-2.5 text-sm transition-colors",
+                        "relative flex min-h-10 items-center gap-3 rounded-[6px] px-2.5 text-sm transition-colors",
                         collapsed && "md:justify-center md:px-0",
                         active
                           ? "bg-accent-soft font-medium text-accent-text"
@@ -114,6 +116,12 @@ function SidebarContent({
                     >
                       <Icon className="size-[17px] shrink-0" aria-hidden="true" />
                       <span className={cn("truncate", collapsed && "md:hidden")}>{label}</span>
+                      {href === "/webku" ? (
+                        <>
+                          <span className={cn("ml-auto rounded-[3px] bg-accent-soft px-1 py-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-accent-text", collapsed && "md:hidden")}>New</span>
+                          <span className={cn("absolute right-1 top-1.5 hidden size-1.5 rounded-full bg-accent", collapsed && "md:block")} aria-label="Fitur baru" />
+                        </>
+                      ) : null}
                     </Link>
                   </li>
                 );

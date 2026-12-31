@@ -11,6 +11,8 @@ import { Progress } from "@/components/ui/progress";
 import { getSessionContext } from "@/lib/auth";
 import { getCourseSummary } from "@/lib/data/courses";
 import { getUserCourseState } from "@/lib/data/learning";
+import { getPublishedBlogPosts } from "@/lib/data/blog";
+import { BlogPostCard } from "@/components/blog/blog-post-card";
 import { canonicalUrl } from "@/lib/seo";
 import { formatDuration, formatScore } from "@/lib/utils";
 
@@ -53,7 +55,12 @@ export default async function CourseDetailPage({ params }: PageProps) {
   const course = await getCourseSummary(slug);
   if (!course) notFound();
 
-  const session = await getSessionContext();
+  const [session, relatedPosts] = await Promise.all([
+    getSessionContext(),
+    course.id
+      ? getPublishedBlogPosts({ relatedCourseId: course.id, limit: 3 })
+      : Promise.resolve([]),
+  ]);
   const state = session ? await getUserCourseState(session.user.id, slug) : null;
   const completed = new Set(state?.completedLessonIds ?? []);
   const nextLesson = course.lessons.find((lesson) => !completed.has(lesson.slug)) ?? course.lessons[0];
@@ -310,6 +317,20 @@ export default async function CourseDetailPage({ params }: PageProps) {
               Progress dan hasil quiz yang tersimpan diperiksa server sebelum sertifikat diterbitkan.
             </p>
           </section>
+
+          {relatedPosts.length > 0 ? (
+            <section className="mt-10 border-t border-line pt-7" aria-labelledby="related-reading-heading">
+              <p className="eyebrow">Lanjutkan belajar</p>
+              <h2 id="related-reading-heading" className="display-title mt-2">
+                Artikel terkait {course.title}
+              </h2>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {relatedPosts.map((post) => (
+                  <BlogPostCard key={post.id} post={post} />
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
       </section>
     </>

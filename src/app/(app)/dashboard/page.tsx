@@ -136,6 +136,65 @@ export default async function DashboardPage() {
         </Button>
       </div>
 
+      {hasAnyProgress && data.recommended ? (
+        <section className="mt-8">
+          <div className="rounded-[8px] border border-line bg-surface">
+            <div className="border-b border-line px-5 py-3 sm:px-6">
+              <p className="eyebrow">Langkah berikutnya</p>
+            </div>
+            <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.5fr_1fr] lg:items-center">
+              <div>
+                <p className="flex items-center gap-2 text-xs text-muted">
+                  {data.recommended.kind === "quiz" ? (
+                    <FileQuestion className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <BookOpen className="size-3.5" aria-hidden="true" />
+                  )}
+                  {data.recommended.context}
+                </p>
+                <h2 className="display-title mt-2 max-w-[28ch]">
+                  {data.recommended.title}
+                </h2>
+                <p className="mt-2 text-sm text-muted">
+                  {data.recommended.reason === "quiz"
+                    ? "Semua langkah belajar sudah tersedia. Selesaikan quiz untuk memenuhi syarat sertifikat."
+                    : data.recommended.reason === "start"
+                      ? "Belum ada progress di kursus ini. Mulai dari lesson pertama."
+                      : "Lanjutkan dari titik terakhir yang tersimpan."}
+                </p>
+                <Button asChild className="mt-4">
+                  <Link href={data.recommended.href}>
+                    {data.recommended.kind === "quiz" ? "Buka quiz" : "Lanjutkan belajar"}
+                    <ArrowRight aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+              {recommendedCourse ? (
+                <div className="rounded-[6px] border border-line bg-canvas p-4">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-sm font-medium text-ink">{recommendedCourse.course.title}</p>
+                    <span className="mono-meta">{recommendedCourse.percent}%</span>
+                  </div>
+                  <Progress value={recommendedCourse.percent} className="mt-2" />
+                  <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <dt className="text-muted">Lesson selesai</dt>
+                      <dd className="mt-0.5 text-ink">
+                        {recommendedCourse.completedCount}/{recommendedCourse.totalLessons}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Nilai quiz</dt>
+                      <dd className="mt-0.5 text-ink">{formatScore(recommendedCourse.bestScore)}</dd>
+                    </div>
+                  </dl>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <section aria-label="Ringkasan belajar" className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value, detail, icon: Icon }) => (
           <div key={label} className="flex min-h-[6rem] items-center gap-3 rounded-[8px] border border-line bg-surface p-4 sm:p-5">
@@ -201,65 +260,6 @@ export default async function DashboardPage() {
         </section>
       ) : (
         <>
-          {data.recommended ? (
-            <section className="mt-8">
-              <div className="rounded-[8px] border border-line bg-surface">
-                <div className="border-b border-line px-5 py-3 sm:px-6">
-                  <p className="eyebrow">Langkah berikutnya</p>
-                </div>
-                <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.5fr_1fr] lg:items-center">
-                  <div>
-                    <p className="flex items-center gap-2 text-xs text-muted">
-                      {data.recommended.kind === "quiz" ? (
-                        <FileQuestion className="size-3.5" aria-hidden="true" />
-                      ) : (
-                        <BookOpen className="size-3.5" aria-hidden="true" />
-                      )}
-                      {data.recommended.context}
-                    </p>
-                    <h2 className="display-title mt-2 max-w-[28ch]">
-                      {data.recommended.title}
-                    </h2>
-                    <p className="mt-2 text-sm text-muted">
-                      {data.recommended.reason === "quiz"
-                        ? "Semua langkah belajar sudah tersedia. Selesaikan quiz untuk memenuhi syarat sertifikat."
-                        : data.recommended.reason === "start"
-                          ? "Belum ada progress di kursus ini. Mulai dari lesson pertama."
-                          : "Lanjutkan dari titik terakhir yang tersimpan."}
-                    </p>
-                    <Button asChild className="mt-4">
-                      <Link href={data.recommended.href}>
-                        {data.recommended.kind === "quiz" ? "Buka quiz" : "Lanjutkan belajar"}
-                        <ArrowRight aria-hidden="true" />
-                      </Link>
-                    </Button>
-                  </div>
-                  {recommendedCourse ? (
-                    <div className="rounded-[6px] border border-line bg-canvas p-4">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <p className="text-sm font-medium text-ink">{recommendedCourse.course.title}</p>
-                        <span className="mono-meta">{recommendedCourse.percent}%</span>
-                      </div>
-                      <Progress value={recommendedCourse.percent} className="mt-2" />
-                      <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                        <div>
-                          <dt className="text-muted">Lesson selesai</dt>
-                          <dd className="mt-0.5 text-ink">
-                            {recommendedCourse.completedCount}/{recommendedCourse.totalLessons}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-muted">Nilai quiz</dt>
-                          <dd className="mt-0.5 text-ink">{formatScore(recommendedCourse.bestScore)}</dd>
-                        </div>
-                      </dl>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </section>
-          ) : null}
-
           <div className="mt-8 grid gap-8 lg:grid-cols-12">
             <div className="lg:col-span-8">
               <section>

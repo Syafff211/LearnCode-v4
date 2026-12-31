@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight, Award, BookOpen, CheckCircle2, Clock3, Code2, Layers3 } from "lucide-react";
 
-import { CourseCard } from "@/components/marketing/course-card";
+import { CourseCatalogBrowser } from "@/components/marketing/course-catalog-browser";
 import { JsonLd } from "@/components/seo/json-ld";
 import { getCatalogCourses } from "@/lib/data/courses";
 import { canonicalUrl } from "@/lib/seo";
@@ -146,11 +146,7 @@ export default async function CoursesPage() {
           <span className="text-xs text-muted">Pilih kartu untuk melihat detail</span>
         </div>
 
-        <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {courses.map((course) => (
-            <CourseCard key={course.slug} course={course} />
-          ))}
-        </div>
+        <CourseCatalogBrowser courses={courses} />
       </section>
 
       <section className="border-t border-line bg-surface/40">

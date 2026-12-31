@@ -72,6 +72,7 @@ function hasValidPublicCover(
 export async function getPublishedBlogPosts(options: {
   limit?: number;
   categoryId?: string;
+  relatedCourseId?: string;
   excludeId?: string;
 } = {}): Promise<BlogPostSummary[]> {
   if (!hasPublicConfig()) return [];
@@ -88,6 +89,7 @@ export async function getPublishedBlogPosts(options: {
       .not("cover_image_alt", "is", null)
       .order("published_at", { ascending: false });
     if (options.categoryId) query = query.eq("category_id", options.categoryId);
+    if (options.relatedCourseId) query = query.eq("related_course_id", options.relatedCourseId);
     if (options.excludeId) query = query.neq("id", options.excludeId);
     const limit = Math.min(Math.max(options.limit ?? 12, 1), 5000);
     const { data, error } = await query.limit(limit);

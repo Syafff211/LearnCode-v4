@@ -33,6 +33,27 @@ test.describe("public catalogue", () => {
     await expect(page.getByRole("link", { name: /JavaScript Fundamentals/i }).first()).toBeVisible();
   });
 
+  test("catalog search and technology filters stay usable without horizontal overflow on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/courses");
+
+    await page.getByRole("button", { name: "HTML", exact: true }).click();
+    await expect(page.getByText("1 dari 3 kursus")).toBeVisible();
+    await expect(page.getByRole("link", { name: /HTML Fundamentals/i }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /CSS Fundamentals/i })).toHaveCount(0);
+
+    await page.getByRole("searchbox", { name: "Cari kursus" }).fill("tidak-ada-kursus-seperti-ini");
+    await expect(page.getByRole("heading", { name: "Kursus tidak ditemukan" })).toBeVisible();
+    await page.getByRole("button", { name: "Hapus filter" }).click();
+    await expect(page.getByText("3 dari 3 kursus")).toBeVisible();
+
+    const horizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(horizontalOverflow).toBe(false);
+  });
+
   test("course detail shows objectives, lessons, and passing score", async ({ page }) => {
     await page.goto("/courses/html-fundamentals");
 

@@ -7,6 +7,13 @@ function isProtectedPath(pathname: string): boolean {
   if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) return true;
   if (pathname.startsWith("/learn/")) return true;
   if (pathname === "/playground") return true;
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+  if (
+    normalizedPath.startsWith("/webku/report/") ||
+    normalizedPath === "/webku/docs" ||
+    normalizedPath === "/webku/eula"
+  ) return false;
+  if (normalizedPath === "/webku" || normalizedPath.startsWith("/webku/")) return true;
   if (pathname === "/ai-tutor") return true;
   if (pathname === "/settings") return true;
   if (pathname.startsWith("/certificates/")) return true;

@@ -7,6 +7,7 @@ import {
   Award,
   BookOpen,
   FileText,
+  Globe2,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -56,6 +57,7 @@ const navGroups = [
     label: "Platform",
     items: [
       { href: "/admin/ai-settings", label: "Pengaturan AI", icon: Sparkles },
+      { href: "/admin/webku", label: "Laporan WebKu", icon: Globe2 },
       { href: "/admin/settings", label: "Pengaturan", icon: Settings },
       { href: "/admin/audit-logs", label: "Log audit", icon: ScrollText },
     ],

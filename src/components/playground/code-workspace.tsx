@@ -115,11 +115,15 @@ function readSavedProject(): SavedProject | null {
 export function CodeWorkspace({
   initialFiles,
   allowSave = false,
+  onFilesChange,
+  onExternalSave,
   className,
   editorHeight = "h-[300px] sm:h-[380px] lg:h-[440px]",
 }: {
   initialFiles: PlaygroundFiles;
   allowSave?: boolean;
+  onFilesChange?: (files: PlaygroundFiles) => void;
+  onExternalSave?: () => void;
   className?: string;
   editorHeight?: string;
 }) {
@@ -171,6 +175,7 @@ export function CodeWorkspace({
       return;
     }
     setFiles(initialFiles);
+    onFilesChange?.(initialFiles);
     setRenderedFiles(initialFiles);
     setIframeKey((key) => key + 1);
     setEntries([]);
@@ -254,6 +259,12 @@ export function CodeWorkspace({
               </Button>
             </>
           ) : null}
+          {onExternalSave ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onExternalSave}>
+              <Save aria-hidden="true" />
+              Simpan WebKu
+            </Button>
+          ) : null}
           <Button type="button" variant="secondary" size="sm" onClick={reset}>
             <RotateCcw aria-hidden="true" />
             Reset
@@ -277,9 +288,11 @@ export function CodeWorkspace({
             language={tabs.find((tab) => tab.key === activeTab)?.language ?? "html"}
             path={`learncode-${activeTab}.${activeTab === "js" ? "js" : activeTab === "css" ? "css" : "html"}`}
             value={files[activeTab]}
-            onChange={(value) =>
-              setFiles((current) => ({ ...current, [activeTab]: value ?? "" }))
-            }
+            onChange={(value) => {
+              const next = { ...files, [activeTab]: value ?? "" };
+              setFiles(next);
+              onFilesChange?.(next);
+            }}
             beforeMount={(monaco) => defineThemes(monaco)}
             theme={resolvedTheme === "dark" ? "learncode-dark" : "learncode-light"}
             loading={
