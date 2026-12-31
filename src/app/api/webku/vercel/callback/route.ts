@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { requireApiSession } from "@/lib/api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { encryptVercelToken } from "@/lib/webku";
+import { getSafeVercelCompletionUrl } from "@/lib/webku-vercel-oauth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,12 +13,19 @@ export async function GET(request: Request) {
   const cookieStore = await cookies();
   const redirectUrl = new URL("/webku", process.env.NEXT_PUBLIC_APP_URL || url.origin);
   const clearState = (response: NextResponse) => response.cookies.set("webku_vercel_oauth_state", "", { httpOnly: true, secure: url.protocol === "https:", sameSite: "lax", path: "/api/webku/vercel/callback", maxAge: 0 });
+  let installationNext: URL | null = null;
   try {
     const session = await requireApiSession();
     const cookieState = cookieStore.get("webku_vercel_oauth_state")?.value;
     const returnedState = url.searchParams.get("state");
     const code = url.searchParams.get("code");
-    if (!cookieState || !returnedState || cookieState !== returnedState || !code) throw new Error("OAuth authorization did not complete. Please try again.");
+    const authorizationError = url.searchParams.get("error");
+    if (authorizationError) {
+      const description = url.searchParams.get("error_description");
+      throw new Error(description || "Vercel authorization was canceled or denied.");
+    }
+    if (!cookieState || !returnedState || cookieState !== returnedState || !code) throw new Error("Vercel installation did not complete. Please start again from WebKu.");
+    installationNext = getSafeVercelCompletionUrl(url.searchParams.get("next"));
     const clientId = process.env.VERCEL_OAUTH_CLIENT_ID?.trim();
     const clientSecret = process.env.VERCEL_OAUTH_CLIENT_SECRET?.trim();
     const redirectUri = process.env.VERCEL_OAUTH_REDIRECT_URI?.trim() || `${process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "")}/api/webku/vercel/callback`;
@@ -57,10 +65,11 @@ export async function GET(request: Request) {
     if (error) throw new Error("Vercel connection could not be saved.");
     redirectUrl.searchParams.set("vercel", "connected");
   } catch (error) {
+    installationNext = null;
     redirectUrl.searchParams.set("vercel", "error");
     redirectUrl.searchParams.set("message", error instanceof Error ? error.message.slice(0, 140) : "connection_failed");
   }
-  const response = NextResponse.redirect(redirectUrl);
+  const response = NextResponse.redirect(installationNext ?? redirectUrl);
   clearState(response);
   return response;
 }
