@@ -3,7 +3,7 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import { loader, type Monaco } from "@monaco-editor/react";
-import { AlertTriangle, Play, RotateCcw, Save, Terminal, Trash2 } from "lucide-react";
+import { AlertTriangle, Monitor, Play, RotateCcw, Save, Smartphone, Tablet, Terminal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { LoadingIndicator } from "@/components/loading-screen";
@@ -21,7 +21,7 @@ const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
   ),
 });
 
-type FileKey = keyof PlaygroundFiles;
+export type FileKey = keyof PlaygroundFiles;
 
 const tabs: { key: FileKey; label: string; language: string; id: string }[] = [
   { key: "html", label: "HTML", language: "html", id: "tab-html" },
@@ -117,6 +117,17 @@ export function CodeWorkspace({
   controlledFiles,
   allowSave = false,
   showExplorer = false,
+  fillHeight = false,
+  mobileView,
+  autoRunFiles,
+  ideMode = false,
+  showToolbar = true,
+  showConsolePanel = true,
+  activeFile,
+  editorTheme,
+  onActiveFileChange,
+  onCursorPosition,
+  previewVisible = true,
   onFilesChange,
   onExternalSave,
   className,
@@ -126,6 +137,17 @@ export function CodeWorkspace({
   controlledFiles?: PlaygroundFiles;
   allowSave?: boolean;
   showExplorer?: boolean;
+  fillHeight?: boolean;
+  mobileView?: "code" | "preview";
+  autoRunFiles?: PlaygroundFiles | null;
+  ideMode?: boolean;
+  showToolbar?: boolean;
+  showConsolePanel?: boolean;
+  activeFile?: FileKey;
+  editorTheme?: "dark" | "light";
+  onActiveFileChange?: (file: FileKey) => void;
+  onCursorPosition?: (position: { line: number; column: number }) => void;
+  previewVisible?: boolean;
   onFilesChange?: (files: PlaygroundFiles) => void;
   onExternalSave?: () => void;
   className?: string;
@@ -133,13 +155,40 @@ export function CodeWorkspace({
 }) {
   const { resolvedTheme } = useTheme();
   const [files, setFiles] = React.useState<PlaygroundFiles>(initialFiles);
-  const [activeTab, setActiveTab] = React.useState<FileKey>("html");
+  const [localActiveTab, setLocalActiveTab] = React.useState<FileKey>("html");
+  const activeTab = activeFile ?? localActiveTab;
+  const [previewDevice, setPreviewDevice] = React.useState<"mobile" | "tablet" | "desktop">("desktop");
+  const [splitPercent, setSplitPercent] = React.useState(50);
+  const [consoleHeight, setConsoleHeight] = React.useState(160);
+  const [resizingConsole, setResizingConsole] = React.useState(false);
   const [renderedFiles, setRenderedFiles] = React.useState<PlaygroundFiles>(initialFiles);
   const [iframeKey, setIframeKey] = React.useState(0);
   const [entries, setEntries] = React.useState<ConsoleEntry[]>([]);
   const [saved, setSaved] = React.useState<SavedProject | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
   const iframeRef = React.useRef<HTMLIFrameElement | null>(null);
+  const workspaceRef = React.useRef<HTMLDivElement | null>(null);
+  const splitGridRef = React.useRef<HTMLDivElement | null>(null);
+  const draggingSplitRef = React.useRef(false);
+  const cursorSubscriptionRef = React.useRef<{ dispose: () => void } | null>(null);
+  const monacoTheme = editorTheme ?? (resolvedTheme === "dark" ? "dark" : "light");
+
+  React.useEffect(() => () => cursorSubscriptionRef.current?.dispose(), []);
+
+  React.useEffect(() => {
+    if (!resizingConsole) return;
+    function onPointerMove(event: PointerEvent) {
+      const bounds = workspaceRef.current?.getBoundingClientRect();
+      if (bounds) setConsoleHeight(Math.max(88, Math.min(420, bounds.bottom - event.clientY)));
+    }
+    function onPointerUp() { setResizingConsole(false); }
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+    };
+  }, [resizingConsole]);
 
   React.useEffect(() => {
     // localStorage is only readable after hydration. The "saved project" badge
@@ -148,6 +197,17 @@ export function CodeWorkspace({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaved(readSavedProject());
   }, []);
+
+  React.useEffect(() => {
+    if (!autoRunFiles) return;
+    const frame = window.requestAnimationFrame(() => {
+      setEntries([]);
+      setRenderedFiles({ ...autoRunFiles });
+      setIframeKey((key) => key + 1);
+      setAnnouncement("Kode Copilot dijalankan. Preview dan console diperbarui.");
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [autoRunFiles]);
 
   React.useEffect(() => {
     function onMessage(event: MessageEvent) {
@@ -217,8 +277,8 @@ export function CodeWorkspace({
   }
 
   return (
-    <div className={cn("overflow-hidden rounded-[8px] border border-line bg-surface", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-2 py-1.5">
+    <div ref={workspaceRef} className={cn("flex flex-col overflow-hidden rounded-[8px] border border-line bg-surface", fillHeight && "h-full min-h-0", className)}>
+      {showToolbar ? <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-2 py-1.5">
         <div role="tablist" aria-label="Berkas kode" className="flex items-center gap-0.5">
           {showExplorer ? <span className="mr-1.5 hidden border-r border-line pr-2 font-mono text-[9px] uppercase tracking-[0.08em] text-muted sm:inline">Explorer</span> : null}
           {tabs.map((tab) => (
@@ -229,7 +289,7 @@ export function CodeWorkspace({
               id={tab.id}
               aria-selected={activeTab === tab.key}
               aria-controls="editor-panel"
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => { setLocalActiveTab(tab.key); onActiveFileChange?.(tab.key); }}
               className={cn(
                 "rounded-[4px] px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text",
                 activeTab === tab.key
@@ -276,19 +336,34 @@ export function CodeWorkspace({
             <RotateCcw aria-hidden="true" />
             Reset
           </Button>
-          <Button type="button" size="sm" onClick={run}>
+          <Button type="button" size="sm" onClick={run} className="min-w-20 font-semibold shadow-sm ring-1 ring-accent/50">
             <Play aria-hidden="true" />
             Run
           </Button>
         </div>
-      </div>
+      </div> : null}
 
-      <div className="grid lg:grid-cols-2">
+      <div
+        ref={splitGridRef}
+        className={cn(
+          "relative grid min-h-0 grid-cols-1",
+          !ideMode && "lg:grid-cols-2",
+          ideMode && previewVisible && "lg:grid-cols-[var(--ide-split)_minmax(0,1fr)]",
+          ideMode && !previewVisible && "lg:grid-cols-1",
+          fillHeight && "flex-1",
+          !fillHeight && "auto-rows-min",
+        )}
+        style={{ "--ide-split": `${splitPercent}%` } as React.CSSProperties}
+      >
         <div
           id="editor-panel"
           role="tabpanel"
           aria-labelledby={tabs.find((tab) => tab.key === activeTab)?.id}
-          className={cn("min-w-0 border-b border-line lg:border-b-0 lg:border-r", editorHeight)}
+          className={cn(
+            "min-w-0 border-b border-line lg:border-b-0 lg:border-r",
+            fillHeight ? "h-full min-h-0" : editorHeight,
+            mobileView === "preview" ? "hidden lg:block" : "block",
+          )}
         >
           <MonacoEditor
             height="100%"
@@ -301,14 +376,22 @@ export function CodeWorkspace({
               onFilesChange?.(next);
             }}
             beforeMount={(monaco) => defineThemes(monaco)}
-            theme={resolvedTheme === "dark" ? "learncode-dark" : "learncode-light"}
+            theme={monacoTheme === "dark" ? "learncode-dark" : "learncode-light"}
+            onMount={(editor) => {
+              cursorSubscriptionRef.current?.dispose();
+              cursorSubscriptionRef.current = editor.onDidChangeCursorPosition(({ position }) => {
+                onCursorPosition?.({ line: position.lineNumber, column: position.column });
+              });
+              const position = editor.getPosition();
+              if (position) onCursorPosition?.({ line: position.lineNumber, column: position.column });
+            }}
             loading={
               <div className="flex h-full items-center justify-center bg-code-bg">
                 <LoadingIndicator label="Memuat editor…" className="font-mono text-[11px] uppercase tracking-[0.1em]" />
               </div>
             }
             options={{
-              minimap: { enabled: false },
+              minimap: { enabled: ideMode, scale: 0.8, showSlider: "mouseover" },
               fontSize: 13,
               fontFamily:
                 '"JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -326,38 +409,87 @@ export function CodeWorkspace({
         />
         </div>
 
-        <div className="flex min-w-0 flex-col">
-          <div className="flex items-center justify-between border-b border-line px-3 py-2">
-            <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
-              Output · iframe tersandbox
-            </span>
-            {errorCount > 0 ? (
-              <span className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.06em] text-danger">
-                <AlertTriangle className="size-3" aria-hidden="true" />
-                {errorCount} error
-              </span>
-            ) : (
-              <span className="font-mono text-[9px] uppercase tracking-[0.06em] text-ok">
-                allow-scripts
-              </span>
-            )}
+        {previewVisible ? <div className={cn(
+          "min-w-0 min-h-0 flex-col",
+          mobileView === "code" ? "hidden lg:flex" : "flex",
+        )}>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-2">
+            <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted">Preview · tersandbox</span>
+            <div className="flex items-center gap-1">
+              {errorCount > 0 ? (
+                <span className="mr-1 flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.06em] text-danger">
+                  <AlertTriangle className="size-3" aria-hidden="true" />{errorCount}
+                </span>
+              ) : null}
+              {([
+                ["mobile", Smartphone, "Preview HP"],
+                ["tablet", Tablet, "Preview tablet"],
+                ["desktop", Monitor, "Preview desktop"],
+              ] as const).map(([device, Icon, label]) => (
+                <Button
+                  key={device}
+                  type="button"
+                  variant={previewDevice === device ? "secondary" : "ghost"}
+                  size="icon-sm"
+                  aria-label={label}
+                  aria-pressed={previewDevice === device}
+                  title={label}
+                  onClick={() => setPreviewDevice(device)}
+                >
+                  <Icon aria-hidden="true" />
+                </Button>
+              ))}
+            </div>
           </div>
-          <div className={cn("bg-white", editorHeight)}>
-            <iframe
-              key={iframeKey}
-              ref={iframeRef}
-              title="Preview kode HTML, CSS, dan JavaScript"
-              sandbox="allow-scripts"
-              referrerPolicy="no-referrer"
-              srcDoc={srcDoc}
-              className="h-full w-full border-0"
-            />
+          <div className={cn(
+            "flex min-w-0 items-stretch justify-center overflow-auto bg-surface-2 p-2 sm:p-3",
+            fillHeight ? "min-h-0 flex-1" : editorHeight,
+          )}>
+            <div
+              className="h-full min-h-0 overflow-hidden rounded-[5px] border border-line bg-white shadow-sm transition-[width] duration-200"
+              style={{
+                width: previewDevice === "mobile" ? "390px" : previewDevice === "tablet" ? "768px" : "100%",
+                maxWidth: "100%",
+              }}
+            >
+              <iframe
+                key={iframeKey}
+                ref={iframeRef}
+                title={`Preview ${previewDevice} kode HTML, CSS, dan JavaScript`}
+                sandbox="allow-scripts"
+                referrerPolicy="no-referrer"
+                srcDoc={srcDoc}
+                className="h-full w-full border-0"
+              />
+            </div>
           </div>
-        </div>
+        </div> : null}
+        {ideMode && previewVisible ? (
+          <button
+            type="button"
+            role="separator"
+            aria-label="Ubah lebar editor dan preview"
+            aria-orientation="vertical"
+            onPointerDown={(event) => { draggingSplitRef.current = true; event.currentTarget.setPointerCapture(event.pointerId); }}
+            onPointerMove={(event) => {
+              if (!draggingSplitRef.current || !splitGridRef.current) return;
+              const bounds = splitGridRef.current.getBoundingClientRect();
+              setSplitPercent(Math.max(25, Math.min(75, ((event.clientX - bounds.left) / bounds.width) * 100)));
+            }}
+            onPointerUp={() => { draggingSplitRef.current = false; }}
+            className="absolute inset-y-0 z-10 hidden w-1 -translate-x-1/2 cursor-col-resize touch-none bg-transparent hover:bg-accent/50 lg:block"
+            style={{ left: `${splitPercent}%` }}
+          />
+        ) : null}
       </div>
 
-      <div className="border-t border-line bg-surface-2/60">
-        <div className="flex items-center justify-between px-3 py-1.5">
+      {showConsolePanel ? <div className={cn(
+        "flex flex-col border-t border-line bg-surface-2/60",
+        fillHeight ? "min-h-24 max-h-[60dvh] shrink-0" : "",
+        mobileView === "preview" ? "hidden lg:flex" : "flex",
+      )} style={fillHeight ? { height: consoleHeight } : undefined}>
+        {ideMode ? <button type="button" aria-label="Ubah tinggi Console" onPointerDown={() => setResizingConsole(true)} className="h-1 shrink-0 cursor-row-resize touch-none bg-transparent hover:bg-accent/50" /> : null}
+        <div className="flex shrink-0 items-center justify-between px-3 py-1.5">
           <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
             <Terminal className="size-3" aria-hidden="true" />
             Console
@@ -377,7 +509,10 @@ export function CodeWorkspace({
           role="log"
           aria-live="polite"
           aria-label="Keluaran console"
-          className="max-h-24 min-h-[3.25rem] overflow-y-auto border-t border-line bg-code-bg px-3 py-2 font-mono text-[11px] leading-relaxed"
+          className={cn(
+            "overflow-y-auto border-t border-line bg-code-bg px-3 py-2 font-mono text-[11px] leading-relaxed",
+            fillHeight ? "min-h-0 flex-1" : "max-h-24 min-h-[3.25rem]",
+          )}
         >
           {entries.length === 0 ? (
             <p className="text-muted">
@@ -405,7 +540,7 @@ export function CodeWorkspace({
             </ul>
           )}
         </div>
-      </div>
+      </div> : null}
 
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}

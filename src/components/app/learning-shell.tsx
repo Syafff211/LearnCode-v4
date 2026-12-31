@@ -22,6 +22,12 @@ import { signOutAction } from "@/lib/actions/auth";
 import { cn, initials } from "@/lib/utils";
 import { AiTutorShellActionsContext } from "@/components/app/ai-tutor-shell-context";
 
+const ImmersiveShellContext = React.createContext<(immersive: boolean) => void>(() => undefined);
+
+export function useImmersiveShell() {
+  return React.useContext(ImmersiveShellContext);
+}
+
 const navigationGroups: { label: string; items: { href: string; label: string; icon: LucideIcon }[] }[] = [
   {
     label: "Belajar",
@@ -198,6 +204,7 @@ export function LearningShell({
   });
   const collapsed = collapseState.pathname === pathname ? collapseState.collapsed : isAiTutorPage;
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [immersive, setImmersive] = React.useState(false);
   const currentTitle = pageTitle(pathname);
 
   const shellActions = {
@@ -233,10 +240,12 @@ export function LearningShell({
   };
 
   return (
+    <ImmersiveShellContext.Provider value={setImmersive}>
     <div className={cn(
       "min-h-dvh bg-canvas md:grid",
       isAiTutorPage && "h-dvh overflow-hidden",
-      collapsed ? "md:grid-cols-[4.5rem_minmax(0,1fr)]" : "md:grid-cols-[16rem_minmax(0,1fr)]",
+      immersive && "h-dvh overflow-hidden md:grid-cols-1",
+      !immersive && (collapsed ? "md:grid-cols-[4.5rem_minmax(0,1fr)]" : "md:grid-cols-[16rem_minmax(0,1fr)]"),
     )}>
       {mobileOpen ? (
         <button
@@ -250,6 +259,7 @@ export function LearningShell({
       <aside className={cn(
         "fixed inset-y-0 left-0 z-50 flex w-72 -translate-x-full flex-col border-r border-line bg-surface transition-transform md:sticky md:top-0 md:z-20 md:h-dvh md:w-auto md:translate-x-0",
         mobileOpen && "translate-x-0",
+        immersive && "hidden",
       )}>
         <SidebarContent
           brandName={brandName}
@@ -262,8 +272,8 @@ export function LearningShell({
         />
       </aside>
 
-      <div className={cn("flex min-h-dvh min-w-0 flex-col", isAiTutorPage && "h-dvh min-h-0 overflow-hidden")}>
-        {!isAiTutorPage ? (
+      <div className={cn("flex min-h-dvh min-w-0 flex-col", isAiTutorPage && "h-dvh min-h-0 overflow-hidden", immersive && "h-dvh min-h-0 overflow-hidden")}>
+        {!isAiTutorPage && !immersive ? (
           <header className="sticky top-0 z-30 flex h-[4.875rem] shrink-0 items-center gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:px-6 lg:px-8">
             <button
               type="button"
@@ -300,7 +310,7 @@ export function LearningShell({
         ) : null}
         <main
           id="main-content"
-          className={cn("min-w-0 flex-1", isAiTutorPage && "min-h-0 overflow-hidden")}
+          className={cn("min-w-0 flex-1", isAiTutorPage && "min-h-0 overflow-hidden", immersive && "h-dvh min-h-0 overflow-hidden")}
         >
           <AiTutorShellActionsContext.Provider value={shellActions}>
             {children}
@@ -308,5 +318,6 @@ export function LearningShell({
         </main>
       </div>
     </div>
+    </ImmersiveShellContext.Provider>
   );
 }
