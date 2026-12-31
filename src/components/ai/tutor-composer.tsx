@@ -4,6 +4,7 @@ import * as React from "react";
 import { BookOpen, Check, Code2, Paperclip, Send, Square, Trash2, X } from "lucide-react";
 
 import type { TutorLessonOption } from "@/components/ai/tutor-chat-types";
+import { TutorModeToolbar } from "@/components/ai/tutor-mode-toolbar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -31,6 +32,7 @@ export const TutorComposer = React.memo(function TutorComposer({
   onSubmit,
   onSubmitDraft,
   mode,
+  onModeChange,
   streaming,
   onStop,
   aiConfigured,
@@ -59,6 +61,7 @@ export const TutorComposer = React.memo(function TutorComposer({
   onSubmit?: () => void;
   onSubmitDraft?: (draft: { message: string; code: string }) => void;
   mode: AiAction;
+  onModeChange: (mode: AiAction) => void;
   streaming: boolean;
   onStop: () => void;
   aiConfigured: boolean;
@@ -87,7 +90,6 @@ export const TutorComposer = React.memo(function TutorComposer({
 
   const [internalMessage, setInternalMessage] = React.useState("");
   const [internalCode, setInternalCode] = React.useState(() => initialCode.slice(0, 8000));
-  const [inputFocused, setInputFocused] = React.useState(false);
   const lastInitialCodeRef = React.useRef(initialCode);
   const languageTooltipId = React.useId();
 
@@ -187,8 +189,8 @@ export const TutorComposer = React.memo(function TutorComposer({
   }
 
   return (
-    <div className="shrink-0 border-t border-line bg-surface px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pt-2.5">
-      <div className="mx-auto max-w-3xl">
+    <div className="w-full px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pt-2.5">
+      <div className="mx-auto w-full max-w-[760px]">
         {quota.level === "exhausted" ? (
           <p
             className="mb-2 rounded-[6px] border border-danger/30 bg-danger-soft px-3 py-1.5 text-xs leading-relaxed text-ink"
@@ -256,6 +258,7 @@ export const TutorComposer = React.memo(function TutorComposer({
                     type="button"
                     onClick={() => {
                       setDraftCode("");
+                      onToggleCode();
                       if (formError) onClearFormError?.();
                     }}
                     disabled={!effectiveCode || inputLocked}
@@ -295,8 +298,6 @@ export const TutorComposer = React.memo(function TutorComposer({
             id="ai-message"
             value={effectiveMessage}
             disabled={inputLocked}
-            onFocus={() => setInputFocused(true)}
-            onBlur={() => setInputFocused(false)}
             onChange={(event) => {
               setDraftMessage(event.target.value);
               if (formError) onClearFormError?.();
@@ -320,47 +321,40 @@ export const TutorComposer = React.memo(function TutorComposer({
             }
             maxLength={4000}
             rows={1}
-            className="min-h-10 max-h-[148px] resize-none border-0 bg-transparent px-1.5 py-1.5 text-base leading-relaxed shadow-none placeholder:text-muted focus-visible:ring-0 sm:text-[15px]"
+            className="min-h-10 max-h-[148px] resize-none border-0 bg-transparent px-1.5 py-1.5 text-base leading-relaxed shadow-none placeholder:text-muted focus-visible:border-transparent focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[15px]"
           />
 
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
+              <TutorModeToolbar mode={mode} disabled={streaming} onModeChange={onModeChange} />
               <button
                 type="button"
                 onClick={onToggleCode}
                 disabled={inputLocked}
                 aria-expanded={showCode}
                 aria-controls={showCode ? "ai-code" : undefined}
+                aria-label={
+                  showCode
+                    ? "Tutup lampiran kode"
+                    : effectiveCode
+                      ? `Lampiran kode (${effectiveCode.length} karakter)`
+                      : "Lampirkan kode"
+                }
                 title={showCode ? "Tutup lampiran kode" : "Lampirkan kode"}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1.5 rounded-[6px] border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text disabled:opacity-55 motion-reduce:transition-none sm:px-2.5",
+                  "inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text disabled:opacity-55 motion-reduce:transition-none",
                   showCode || effectiveCode
                     ? "border-line-strong bg-surface-2 text-ink"
                     : "border-line bg-surface text-ink-soft hover:bg-surface-2 hover:text-ink",
                 )}
               >
                 {showCode ? (
-                  <Code2 className="size-3.5 shrink-0" aria-hidden="true" />
+                  <Code2 className="size-4 shrink-0" aria-hidden="true" />
                 ) : (
-                  <Paperclip className="size-3.5 shrink-0" aria-hidden="true" />
+                  <Paperclip className="size-4 shrink-0" aria-hidden="true" />
                 )}
-                <span className="sm:hidden">
-                  {effectiveCode ? `Kode (${effectiveCode.length})` : "Kode"}
-                </span>
-                <span className="hidden sm:inline">
-                  {effectiveCode
-                    ? `Kode (${effectiveCode.length})`
-                    : showCode
-                      ? "Tutup kode"
-                      : "Lampirkan kode"}
-                </span>
               </button>
 
-              {inputFocused ? (
-                <span className="hidden truncate text-xs text-muted md:inline">
-                  Enter kirim · Shift+Enter baris baru
-                </span>
-              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -381,15 +375,16 @@ export const TutorComposer = React.memo(function TutorComposer({
                   ) : null}
                 </span>
               ) : fixedLesson && onLessonChange ? (
-                <button
-                  type="button"
-                  onClick={() => onLessonChange(fixedLesson.id)}
-                  disabled={streaming || inputLocked}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-dashed border-line-strong bg-surface px-2 text-xs font-medium text-ink-soft hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
-                >
-                  <BookOpen className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
-                  <span>Lesson</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onLessonChange(fixedLesson.id)}
+                    disabled={streaming || inputLocked}
+                    aria-label={`Gunakan lesson ${fixedLesson.title}`}
+                    title={`Gunakan lesson: ${fixedLesson.title}`}
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-dashed border-line-strong bg-surface text-ink-soft hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
+                  >
+                    <BookOpen className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                  </button>
               ) : onLessonChange ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -399,15 +394,15 @@ export const TutorComposer = React.memo(function TutorComposer({
                       aria-label={
                         selectedLesson
                           ? `Konteks lesson: ${selectedLesson.title}`
-                          : "Konteks lesson: Tanpa lesson"
+                          : "Pilih konteks lesson"
                       }
                       title={
                         selectedLesson
                           ? `Lesson: ${selectedLesson.courseTitle} — ${selectedLesson.title}`
-                          : "Konteks lesson: Tanpa lesson"
+                          : "Pilih konteks lesson"
                       }
                       className={cn(
-                        "inline-flex h-8 max-w-[9.5rem] items-center gap-1.5 rounded-[6px] border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text disabled:opacity-55 motion-reduce:transition-none sm:max-w-[12rem] sm:px-2.5",
+                        "inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text disabled:opacity-55 motion-reduce:transition-none",
                         needsLessonNotice
                           ? "border-highlight/65 bg-highlight-soft text-ink"
                           : selectedLesson
@@ -415,8 +410,8 @@ export const TutorComposer = React.memo(function TutorComposer({
                             : "border-line bg-surface text-ink-soft hover:bg-surface-2 hover:text-ink",
                       )}
                     >
-                      <BookOpen className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
-                      <span className="truncate">
+                      <BookOpen className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                      <span className="sr-only">
                         {selectedLesson ? selectedLesson.title : "Lesson"}
                       </span>
                     </button>
@@ -508,7 +503,14 @@ export const TutorComposer = React.memo(function TutorComposer({
                   <span>Hentikan</span>
                 </Button>
               ) : (
-                <Button type="submit" size="sm" className="h-8 px-3" disabled={!canSubmit}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="h-8 px-3"
+                  disabled={!canSubmit}
+                  title="Enter kirim · Shift+Enter baris baru"
+                  aria-keyshortcuts="Enter"
+                >
                   <Send aria-hidden="true" />
                   <span>Kirim</span>
                 </Button>

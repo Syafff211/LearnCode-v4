@@ -114,12 +114,20 @@ function readSavedProject(): SavedProject | null {
 
 export function CodeWorkspace({
   initialFiles,
+  controlledFiles,
   allowSave = false,
+  showExplorer = false,
+  onFilesChange,
+  onExternalSave,
   className,
   editorHeight = "h-[300px] sm:h-[380px] lg:h-[440px]",
 }: {
   initialFiles: PlaygroundFiles;
+  controlledFiles?: PlaygroundFiles;
   allowSave?: boolean;
+  showExplorer?: boolean;
+  onFilesChange?: (files: PlaygroundFiles) => void;
+  onExternalSave?: () => void;
   className?: string;
   editorHeight?: string;
 }) {
@@ -154,23 +162,25 @@ export function CodeWorkspace({
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
+  const editorFiles = controlledFiles ?? files;
   const srcDoc = React.useMemo(() => buildPreviewDocument(renderedFiles), [renderedFiles]);
   const errorCount = entries.filter((entry) => entry.level === "error").length;
-  const dirty = tabs.some((tab) => files[tab.key] !== renderedFiles[tab.key]);
+  const dirty = tabs.some((tab) => editorFiles[tab.key] !== renderedFiles[tab.key]);
 
   function run() {
     setEntries([]);
-    setRenderedFiles({ ...files });
+    setRenderedFiles({ ...editorFiles });
     setIframeKey((key) => key + 1);
     setAnnouncement("Kode dijalankan. Preview dan console diperbarui.");
   }
 
   function reset() {
-    const changed = tabs.some((tab) => files[tab.key] !== initialFiles[tab.key]);
+    const changed = tabs.some((tab) => editorFiles[tab.key] !== initialFiles[tab.key]);
     if (changed && !window.confirm("Kembalikan kode ke contoh awal? Perubahan kamu akan hilang.")) {
       return;
     }
     setFiles(initialFiles);
+    onFilesChange?.(initialFiles);
     setRenderedFiles(initialFiles);
     setIframeKey((key) => key + 1);
     setEntries([]);
@@ -180,7 +190,7 @@ export function CodeWorkspace({
 
   function saveProject() {
     try {
-      const project: SavedProject = { files, savedAt: new Date().toISOString() };
+      const project: SavedProject = { files: editorFiles, savedAt: new Date().toISOString() };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
       setSaved(project);
       toast.success("Tersimpan di browser ini", {
@@ -198,6 +208,7 @@ export function CodeWorkspace({
       return;
     }
     setFiles(project.files);
+    onFilesChange?.(project.files);
     setRenderedFiles(project.files);
     setIframeKey((key) => key + 1);
     setEntries([]);
@@ -209,6 +220,7 @@ export function CodeWorkspace({
     <div className={cn("overflow-hidden rounded-[8px] border border-line bg-surface", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-2 py-1.5">
         <div role="tablist" aria-label="Berkas kode" className="flex items-center gap-0.5">
+          {showExplorer ? <span className="mr-1.5 hidden border-r border-line pr-2 font-mono text-[9px] uppercase tracking-[0.08em] text-muted sm:inline">Explorer</span> : null}
           {tabs.map((tab) => (
             <button
               key={tab.key}
@@ -225,7 +237,7 @@ export function CodeWorkspace({
                   : "text-muted hover:text-ink",
               )}
             >
-              {tab.label}
+              {showExplorer ? (tab.key === "html" ? "index.html" : tab.key === "css" ? "styles.css" : "script.js") : tab.label}
             </button>
           ))}
           {dirty ? (
@@ -254,6 +266,12 @@ export function CodeWorkspace({
               </Button>
             </>
           ) : null}
+          {onExternalSave ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onExternalSave}>
+              <Save aria-hidden="true" />
+              Simpan WebKu
+            </Button>
+          ) : null}
           <Button type="button" variant="secondary" size="sm" onClick={reset}>
             <RotateCcw aria-hidden="true" />
             Reset
@@ -276,10 +294,12 @@ export function CodeWorkspace({
             height="100%"
             language={tabs.find((tab) => tab.key === activeTab)?.language ?? "html"}
             path={`learncode-${activeTab}.${activeTab === "js" ? "js" : activeTab === "css" ? "css" : "html"}`}
-            value={files[activeTab]}
-            onChange={(value) =>
-              setFiles((current) => ({ ...current, [activeTab]: value ?? "" }))
-            }
+            value={editorFiles[activeTab]}
+            onChange={(value) => {
+              const next = { ...editorFiles, [activeTab]: value ?? "" };
+              setFiles(next);
+              onFilesChange?.(next);
+            }}
             beforeMount={(monaco) => defineThemes(monaco)}
             theme={resolvedTheme === "dark" ? "learncode-dark" : "learncode-light"}
             loading={

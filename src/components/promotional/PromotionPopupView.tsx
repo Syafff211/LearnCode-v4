@@ -6,6 +6,7 @@ import { ArrowUpRight, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 
+import { acquireBodyScrollLock } from "@/lib/scroll-lock";
 import type { PromotionPopupPublic } from "@/lib/promotional-popup";
 
 function PromotionLink({
@@ -58,12 +59,11 @@ export function PromotionPopupView({
 
   useEffect(() => {
     priorFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireBodyScrollLock();
     requestAnimationFrame(() => closeButtonRef.current?.focus({ preventScroll: true }));
     return () => {
       if (closeTimeoutRef.current !== null) window.clearTimeout(closeTimeoutRef.current);
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       if (priorFocusRef.current?.isConnected) priorFocusRef.current.focus({ preventScroll: true });
     };
   }, []);

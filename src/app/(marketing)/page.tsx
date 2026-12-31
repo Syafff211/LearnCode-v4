@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, CheckCircle2, Code2, Play, Sparkles } from "lucide-react";
-
 import type { Metadata } from "next";
+import { ArrowRight, Award, BookOpen, CheckCircle2, Code2, Sparkles } from "lucide-react";
 
 import { CourseCard } from "@/components/marketing/course-card";
 import { IntroReplayButton, LandingIntroVideo } from "@/components/marketing/intro-video";
@@ -16,12 +15,12 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Belajar Coding dengan Praktik",
   description:
-    "Belajar HTML, CSS, dan JavaScript lewat materi praktik, playground kode, quiz, dan AI Tutor.",
+    "Bangun website sambil belajar HTML, CSS, dan JavaScript lewat lesson praktik, playground, quiz, dan AI Tutor.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "Belajar Coding dengan Praktik",
     description:
-      "Belajar HTML, CSS, dan JavaScript lewat materi praktik, playground kode, quiz, dan AI Tutor.",
+      "Bangun website sambil belajar HTML, CSS, dan JavaScript lewat lesson praktik, playground, quiz, dan AI Tutor.",
     url: "/",
     type: "website",
     siteName: "LearnCode",
@@ -31,31 +30,33 @@ export const metadata: Metadata = {
     card: "summary",
     title: "Belajar Coding dengan Praktik",
     description:
-      "Belajar HTML, CSS, dan JavaScript lewat materi praktik, playground kode, quiz, dan AI Tutor.",
+      "Bangun website sambil belajar HTML, CSS, dan JavaScript lewat lesson praktik, playground, quiz, dan AI Tutor.",
   },
 };
 
-const previewDocument = `<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8">
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f4f2eb; font: 15px/1.6 system-ui, sans-serif; color: #27251f; }
-    main { width: min(100%, 330px); padding: 26px; border: 1px solid #d9d5c9; border-radius: 12px; background: #fffefa; box-shadow: 0 14px 36px rgb(39 37 31 / 8%); }
-    .tag { margin: 0 0 12px; color: #7b6d3e; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
-    h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; }
-    a { display: inline-block; padding: 9px 13px; border-radius: 6px; background: #c5a84a; color: #211e16; font-weight: 600; text-decoration: none; }
-  </style>
-</head>
-<body>
-  <main class="card">
-    <p class="tag">HTML · CSS</p>
-    <h1>Halo, web.</h1>
-    <a href="#materi">Lihat materi</a>
-  </main>
-</body>
-</html>`;
+const learningSteps = [
+  {
+    number: "01",
+    title: "Pahami",
+    detail: "Materi ringkas, contoh jelas.",
+    icon: BookOpen,
+    accent: "bg-[#fff1e8] text-[#e34f26] dark:bg-[#3a241d] dark:text-[#ff8b68]",
+  },
+  {
+    number: "02",
+    title: "Praktik",
+    detail: "Tulis kode, lihat hasilnya.",
+    icon: Code2,
+    accent: "bg-[#eaf4ff] text-[#1572b6] dark:bg-[#1c2d40] dark:text-[#78bdff]",
+  },
+  {
+    number: "03",
+    title: "Selesaikan",
+    detail: "Quiz, lalu sertifikat.",
+    icon: Award,
+    accent: "bg-accent-soft text-accent-text",
+  },
+];
 
 export default async function LandingPage() {
   const courses = await getCatalogCourses();
@@ -86,6 +87,7 @@ export default async function LandingPage() {
           ],
         }}
       />
+
       <section className="border-b border-line">
         <div className="container-lc grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_0.92fr] lg:gap-14 lg:py-20">
           <div>
@@ -133,83 +135,122 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      <section id="kursus" className="scroll-mt-20 border-b border-line">
-        <div className="container-lc py-12 sm:py-16 lg:py-20">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+      <section id="kursus" className="scroll-mt-20 border-b border-line bg-surface-2/25">
+        <div className="container-lc py-10 sm:py-14 lg:py-16">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 className="display-section mt-0 max-w-[18ch]">Pilih kursus</h2>
+              <p className="eyebrow">Pilih langkah pertamamu</p>
+              <h2 className="display-section mt-2 max-w-[18ch]">Tiga fondasi untuk bikin web.</h2>
             </div>
-            <Link href="/courses" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-text hover:underline">
-              Semua kursus
-              <ArrowRight className="size-3.5" aria-hidden="true" />
+            <Link
+              href="/courses"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-text hover:underline"
+            >
+              Lihat semua kursus
+              <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
+
           {featured.length > 0 ? (
-            <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {featured.map((course) => <CourseCard key={course.slug} course={course} compact />)}
+            <div className="grid items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {featured.map((course) => (
+                <CourseCard key={course.slug} course={course} compact />
+              ))}
             </div>
           ) : (
-            <p className="mt-6 rounded-[8px] border border-dashed border-line-strong p-6 text-sm text-muted">
+            <p className="rounded-[8px] border border-dashed border-line-strong p-6 text-sm text-muted">
               Belum ada kursus.
             </p>
           )}
         </div>
       </section>
 
-      <section id="praktik" className="border-b border-line bg-surface-2/40">
-        <div className="container-lc grid gap-8 py-12 sm:py-16 lg:grid-cols-[0.82fr_1.18fr] lg:items-center lg:gap-12 lg:py-20">
-          <div>
-            <h2 className="display-section mt-0 max-w-[15ch]">Tulis kode. Lihat hasil.</h2>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-muted">
-              Coba langsung di browser.
-            </p>
-            <Button asChild variant="secondary" className="mt-5">
-              <Link href="/playground">
-                <Play aria-hidden="true" />
-                Buka playground
-              </Link>
-            </Button>
+      <section id="praktik" className="border-b border-line">
+        <div className="container-lc py-10 sm:py-14 lg:py-16">
+          <div className="mb-6 max-w-xl">
+            <p className="eyebrow">Cara belajar di LearnCode</p>
+            <h2 className="display-section mt-2">Dari konsep sampai bisa.</h2>
           </div>
-          <div className="overflow-hidden rounded-[8px] border border-line bg-surface">
-            <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-              <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted">Pratinjau kode</p>
-              <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-muted">HTML + CSS</span>
-            </div>
-            <div className="grid sm:grid-cols-[0.78fr_1.22fr]">
-              <pre className="min-w-0 overflow-x-auto border-b border-line bg-[#211f1a] p-4 font-mono text-[10px] leading-[1.8] text-[#e9e4d8] sm:border-b-0 sm:border-r sm:border-line sm:text-[11px]"><code>{`<main class="card">\n  <p class="tag">HTML · CSS</p>\n  <h1>Halo, web.</h1>\n  <a href="#materi">Lihat materi</a>\n</main>`}</code></pre>
-              <div className="min-w-0 p-3 sm:p-4">
-                <iframe
-                  title="Pratinjau hasil halaman HTML dan CSS"
-                  loading="lazy"
-                  sandbox=""
-                  srcDoc={previewDocument}
-                  className="h-[280px] w-full rounded-[5px] border border-line bg-[#f4f2eb] sm:h-[340px]"
-                />
-              </div>
-            </div>
-          </div>
+          <ol className="grid gap-3 md:grid-cols-3">
+            {learningSteps.map(({ number, title, detail, icon: Icon, accent }) => (
+              <li
+                key={number}
+                className="flex items-center gap-4 rounded-[9px] border border-line bg-surface p-4 sm:p-5"
+              >
+                <span className={`flex size-12 shrink-0 items-center justify-center rounded-[9px] ${accent}`}>
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+                    Langkah {number}
+                  </p>
+                  <h3 className="mt-1 text-sm font-semibold text-ink">{title}</h3>
+                  <p className="mt-0.5 text-xs text-muted">{detail}</p>
+                </div>
+                {number === "03" ? (
+                  <CheckCircle2 className="ml-auto size-4 shrink-0 text-ok" aria-hidden="true" />
+                ) : null}
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
-      <section className="border-b border-line">
-        <div className="container-lc grid gap-6 py-10 sm:py-12 lg:grid-cols-[1fr_auto] lg:items-center">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[6px] border border-line bg-surface">
-              <Sparkles className="size-4 text-accent-text" aria-hidden="true" />
-            </span>
+      <section className="border-b border-line bg-accent text-accent-ink">
+        <div className="container-lc py-10 sm:py-14 lg:py-16">
+          <div className="grid gap-8 lg:grid-cols-[1fr_0.8fr] lg:items-center lg:gap-12">
             <div>
-              <h2 className="font-display text-xl font-semibold text-ink">AI Tutor</h2>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                Tanya kode atau minta petunjuk. AI tidak menjalankan kode.
+              <span className="inline-flex size-10 items-center justify-center rounded-[8px] bg-white/10">
+                <Sparkles className="size-5" aria-hidden="true" />
+              </span>
+              <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.14em] text-accent-ink/70">
+                Teman saat mentok
+              </p>
+              <h2 className="mt-2 max-w-[16ch] font-display text-3xl font-semibold leading-tight tracking-[-0.03em] sm:text-4xl">
+                Belajar sendiri, tapi nggak sendirian.
+              </h2>
+              <p className="mt-4 max-w-lg text-sm leading-relaxed text-accent-ink/80 sm:text-base">
+                Tanyakan konsep, minta petunjuk, atau bahas kode dengan AI Tutor.
+                Kamu tetap yang menulis dan menjalankan kodenya.
+              </p>
+              <Button
+                asChild
+                size="lg"
+                className="mt-6 border-0 bg-[#f1eee5] text-[#1e4c3d] hover:bg-white"
+              >
+                <Link href="/ai-tutor">
+                  Coba AI Tutor
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+
+            <div className="rounded-[10px] border border-white/15 bg-black/10 p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
+                <p className="text-xs font-medium">AI Tutor</p>
+                <span className="rounded-full bg-white/10 px-2 py-1 text-[10px] text-accent-ink/80">
+                  Contoh tampilan
+                </span>
+              </div>
+              <div className="mt-4 rounded-[8px] bg-white/10 p-3.5 sm:p-4">
+                <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-accent-ink/65">
+                  Contoh pertanyaan
+                </p>
+                <p className="mt-2 text-sm leading-relaxed">
+                  “Kenapa elemen ini tidak muncul di halaman?”
+                </p>
+              </div>
+              <div className="mt-3 flex gap-3 rounded-[8px] bg-[#f1eee5] p-3.5 text-[#1e4c3d] sm:p-4">
+                <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <p className="text-xs leading-relaxed">
+                  Dapatkan penjelasan konsep dan petunjuk bertahap untuk membantumu mencari jawabannya.
+                </p>
+              </div>
+              <p className="mt-3 text-[10px] text-accent-ink/65">
+                Contoh tampilan · AI Tutor tidak menjalankan kode.
               </p>
             </div>
           </div>
-          <Button asChild variant="secondary">
-            <Link href="/ai-tutor">
-              Buka AI Tutor
-              <ArrowRight aria-hidden="true" />
-            </Link>
-          </Button>
         </div>
       </section>
 

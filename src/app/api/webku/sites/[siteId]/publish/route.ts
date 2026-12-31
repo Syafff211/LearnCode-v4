@@ -1,0 +1,140 @@
+import { ApiError, handleRouteError, jsonOk, requireApiSession } from "@/lib/api";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createCloudflareRecord, createStaticDeployment, deleteCloudflareRecord, getVercelToken, ProviderError, removeVercelDeployment, removeVercelDomain, unpublishWebkuSite, vercelRequest, WEBKU_DOMAIN, type WebkuSite } from "@/lib/webku";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+async function ownedSite(siteId: string, userId: string): Promise<WebkuSite> {
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.from("webku_sites").select("*").eq("id", siteId).eq("user_id", userId).maybeSingle();
+  if (error) throw new ApiError(503, "webku_unavailable", "Data website belum bisa dimuat.");
+  if (!data) throw new ApiError(404, "site_not_found", "Website tidak ditemukan.");
+  const site = data as WebkuSite;
+  if (site.status === "deploying" && Date.now() - Date.parse(site.updated_at) > 2 * 60_000) {
+    await admin.from("webku_sites").update({ status: "error", last_error: "Publikasi sebelumnya berhenti sebelum selesai. Periksa kembali atau coba lagi." }).eq("id", site.id).eq("user_id", userId).eq("status", "deploying");
+    site.status = "error";
+  }
+  return site;
+}
+
+export async function GET(_request: Request, { params }: { params: Promise<{ siteId: string }> }) {
+  try {
+    const { user } = await requireApiSession();
+    const { siteId } = await params;
+    const site = await ownedSite(siteId, user.id);
+    let deploymentState: string | null = null;
+    if (site.deployment_id) {
+      const connection = await getVercelToken(user.id);
+      if (connection) {
+        try {
+          const deployment = await vercelRequest<{ readyState?: string }>(connection.token, `/v13/deployments/${encodeURIComponent(site.deployment_id)}`, {}, connection.teamId);
+          deploymentState = deployment.readyState ?? null;
+        } catch { deploymentState = "UNKNOWN"; }
+      }
+    }
+    return jsonOk({ status: site.status, deploymentState, url: site.deployment_url, domain: site.status === "published" ? `https://${site.subdomain}.${WEBKU_DOMAIN}` : null, lastError: site.last_error });
+  } catch (error) { return handleRouteError(error); }
+}
+
+export async function POST(_request: Request, { params }: { params: Promise<{ siteId: string }> }) {
+  const admin = createSupabaseAdminClient();
+  let site: WebkuSite | null = null;
+  let tokenInfo: Awaited<ReturnType<typeof getVercelToken>> = null;
+  const dnsRecords: string[] = [];
+  let projectId: string | null = null;
+  let deploymentId: string | null = null;
+  let deploymentCleanupFailed = false;
+  let domainAdded = false;
+  let userId = "";
+  try {
+    const session = await requireApiSession();
+    userId = session.user.id;
+    const { siteId } = await params;
+    site = await ownedSite(siteId, userId);
+    if (site.status === "published") throw new ApiError(409, "already_published", "Website ini sudah online.");
+    tokenInfo = await getVercelToken(userId);
+    if (!tokenInfo) throw new ApiError(409, "vercel_not_connected", "Hubungkan akun Vercel terlebih dahulu.");
+    const domain = `${site.subdomain}.${WEBKU_DOMAIN}`;
+    const projectName = `webku-${site.subdomain}-${site.id.slice(0, 6)}`;
+
+    const { data: locked, error: lockError } = await admin.from("webku_sites").update({ status: "deploying", last_error: null }).eq("id", site.id).eq("user_id", userId).eq("status", site.status).select("id").maybeSingle();
+    if (lockError || !locked) throw new ApiError(409, "publish_in_progress", "Publikasi sedang berjalan. Tunggu sebentar lalu periksa statusnya.");
+
+    let projectIdValue = site.vercel_project_id;
+    if (!projectIdValue) {
+      const project = await vercelRequest<{ id?: string }>(tokenInfo.token, "/v10/projects", {
+        method: "POST", body: JSON.stringify({ name: projectName, framework: null, publicSource: false }),
+      }, tokenInfo.teamId);
+      if (!project.id) throw new Error("Vercel did not return a project id");
+      projectIdValue = project.id;
+      await admin.from("webku_sites").update({ vercel_project_id: projectIdValue }).eq("id", site.id).eq("user_id", userId);
+    }
+    projectId = projectIdValue;
+    const deployment = await createStaticDeployment(tokenInfo.token, tokenInfo.teamId, projectId, projectName, site.files, site.id);
+    deploymentId = deployment.id;
+    await admin.from("webku_sites").update({ deployment_id: deployment.id, deployment_url: `https://${deployment.url}` }).eq("id", site.id).eq("user_id", userId);
+
+    // A static HTML deployment normally becomes READY quickly; poll briefly so Vercel accepts its domain alias.
+    let readyState = deployment.readyState;
+    for (let attempt = 0; readyState !== "READY" && readyState !== "ERROR" && readyState !== "CANCELED" && attempt < 12; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const status = await vercelRequest<{ readyState?: string }>(tokenInfo.token, `/v13/deployments/${encodeURIComponent(deployment.id)}`, {}, tokenInfo.teamId);
+      readyState = status.readyState ?? readyState;
+    }
+    if (readyState === "ERROR" || readyState === "CANCELED") throw new Error("Vercel build did not complete successfully");
+
+    const added = await vercelRequest<{ verified?: boolean; verification?: { type: string; domain: string; value: string }[] }>(tokenInfo.token, `/v10/projects/${encodeURIComponent(projectId)}/domains`, { method: "POST", body: JSON.stringify({ name: domain }) }, tokenInfo.teamId);
+    domainAdded = true;
+    const saveDnsRecord = async (record: { type: "CNAME" | "TXT"; name: string; content: string; comment: string }) => {
+      const id = await createCloudflareRecord(record);
+      dnsRecords.push(id);
+      const { error } = await admin.from("webku_sites").update({ cloudflare_record_ids: [...dnsRecords] }).eq("id", site!.id).eq("user_id", userId);
+      if (error) throw new Error("Unable to track the created WebKu DNS record");
+    };
+    for (const verification of added.verification ?? []) {
+      if (verification.type.toUpperCase() !== "TXT") continue;
+      if (!(verification.domain === WEBKU_DOMAIN || verification.domain.endsWith(`.${WEBKU_DOMAIN}`))) throw new Error("Unexpected Vercel DNS verification hostname");
+      await saveDnsRecord({ type: "TXT", name: verification.domain, content: verification.value, comment: `LearnCode WebKu verification ${site.id}` });
+    }
+    const cname = process.env.WEBKU_VERCEL_CNAME_TARGET?.trim() || "cname.vercel-dns.com";
+    await saveDnsRecord({ type: "CNAME", name: domain, content: cname, comment: `LearnCode WebKu ${site.id}` });
+    if (added.verified === false) {
+      await vercelRequest(tokenInfo.token, `/v9/projects/${encodeURIComponent(projectId)}/domains/${encodeURIComponent(domain)}/verify`, { method: "POST", body: JSON.stringify({}) }, tokenInfo.teamId);
+    }
+    await admin.from("webku_sites").update({ status: "published", cloudflare_record_ids: dnsRecords, last_error: null, published_at: new Date().toISOString(), disabled_at: null }).eq("id", site.id).eq("user_id", userId);
+    return jsonOk({ published: true, domain: `https://${domain}`, deploymentUrl: `https://${deployment.url}`, deploymentState: readyState });
+  } catch (error) {
+    if (tokenInfo && projectId && site && domainAdded) {
+      try { await removeVercelDomain(tokenInfo.token, tokenInfo.teamId, projectId, `${site.subdomain}.${WEBKU_DOMAIN}`); } catch { /* leave the original failure as the user-facing result */ }
+    }
+    if (tokenInfo && deploymentId) {
+      try { await removeVercelDeployment(tokenInfo.token, tokenInfo.teamId, deploymentId); } catch { deploymentCleanupFailed = true; }
+    }
+    const orphanDnsRecords: string[] = [];
+    for (const id of dnsRecords) {
+      try { await deleteCloudflareRecord(id); } catch { orphanDnsRecords.push(id); }
+    }
+    if (site && userId) {
+      await admin.from("webku_sites").update({ status: "error", cloudflare_record_ids: orphanDnsRecords, ...(deploymentId && !deploymentCleanupFailed ? { deployment_id: null, deployment_url: null } : {}), last_error: error instanceof Error ? error.message.slice(0, 500) : "publish_failed" }).eq("id", site.id).eq("user_id", userId);
+    }
+    if (error instanceof ApiError) return handleRouteError(error);
+    if (error instanceof ProviderError && error.status === 403) return handleRouteError(new ApiError(403, "vercel_permission", "Vercel menolak operasi ini. Pastikan akun yang terhubung memiliki izin membuat project dan deployment."));
+    return handleRouteError(new ApiError(502, "publish_failed", "Publikasi belum berhasil. Periksa koneksi Vercel dan DNS, lalu coba lagi."));
+  }
+}
+
+export async function DELETE(_request: Request, { params }: { params: Promise<{ siteId: string }> }) {
+  try {
+    const { user } = await requireApiSession();
+    const { siteId } = await params;
+    const site = await ownedSite(siteId, user.id);
+    if (site.status === "deploying") throw new ApiError(409, "publish_in_progress", "Tunggu publikasi selesai sebelum melakukan unpublish.");
+    await unpublishWebkuSite(site, user.id);
+    return jsonOk({ unpublished: true });
+  } catch (error) {
+    if (error instanceof Error && !(error instanceof ApiError)) return handleRouteError(new ApiError(502, "unpublish_failed", error.message.includes("reconnect") ? error.message : "Domain belum berhasil diputus. Coba lagi beberapa saat."));
+    return handleRouteError(error);
+  }
+}

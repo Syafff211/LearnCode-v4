@@ -2,21 +2,14 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  History,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { History, Plus, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { TutorComposer, type TutorComposerHandle } from "@/components/ai/tutor-composer";
 import { TutorConversationSidebar } from "@/components/ai/tutor-conversation-sidebar";
 import { TutorMessageList } from "@/components/ai/tutor-message-list";
-import { TutorModeToolbar } from "@/components/ai/tutor-mode-toolbar";
 import { TutorQuotaControl } from "@/components/ai/tutor-quota-control";
+import { AiTutorShellActionsContext } from "@/components/app/ai-tutor-shell-context";
 import type {
   TutorConversation,
   TutorError,
@@ -115,6 +108,7 @@ export function TutorChat({
   initialCodeLanguage?: "html" | "css" | "javascript";
   onClose?: () => void;
 }) {
+  const shellActions = React.useContext(AiTutorShellActionsContext);
   const fixedLessonId = fixedLesson?.id ?? null;
   const fixedLessonTitle = fixedLesson?.title ?? null;
 
@@ -135,7 +129,7 @@ export function TutorChat({
   const [formError, setFormError] = React.useState<string | null>(null);
   const [loadingConversation, setLoadingConversation] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
-  const [sidebarOpen, setSidebarOpen] = React.useState(!embedded);
+  const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [conversationSearch, setConversationSearch] = React.useState("");
   const [historySearching, setHistorySearching] = React.useState(false);
   const [historyError, setHistoryError] = React.useState<string | null>(null);
@@ -150,6 +144,7 @@ export function TutorChat({
 
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [forceScrollVersion, setForceScrollVersion] = React.useState(0);
+  const [composerHeight, setComposerHeight] = React.useState(0);
 
   const abortRef = React.useRef<AbortController | null>(null);
   const requestGenerationRef = React.useRef(0);
@@ -158,6 +153,7 @@ export function TutorChat({
   const activeIdRef = React.useRef<string | null>(null);
   const lastUserMessageIdRef = React.useRef<string | null>(null);
   const composerRef = React.useRef<TutorComposerHandle | null>(null);
+  const composerContainerRef = React.useRef<HTMLDivElement | null>(null);
   const lastPayloadRef = React.useRef<TutorPayload | null>(null);
   const lastInitialCodeRef = React.useRef(initialCode);
   const manuallyRenamedIdsRef = React.useRef<Set<string>>(new Set());
@@ -166,6 +162,29 @@ export function TutorChat({
   React.useEffect(() => {
     activeIdRef.current = activeId;
   }, [activeId]);
+
+  React.useEffect(() => {
+    const container = composerContainerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setComposerHeight(entry.contentRect.height);
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  React.useEffect(() => {
+    if (embedded) return;
+    const wideScreen = window.matchMedia("(min-width: 1200px)");
+    const syncSidebarToViewport = () => setSidebarOpen(wideScreen.matches);
+    const initialSync = window.requestAnimationFrame(syncSidebarToViewport);
+    wideScreen.addEventListener("change", syncSidebarToViewport);
+    return () => {
+      window.cancelAnimationFrame(initialSync);
+      wideScreen.removeEventListener("change", syncSidebarToViewport);
+    };
+  }, [embedded]);
 
   const remaining = Math.max(0, dailyLimit - used);
   const visibleConversations = conversationSearch.trim()
@@ -671,7 +690,7 @@ export function TutorChat({
             streaming: true,
           },
         ]);
-        if (!messageOverride) composerRef.current?.setMessage("");
+        composerRef.current?.setMessage("");
       } else {
         if (currentDraft.message.trim() === payload.message.trim()) {
           composerRef.current?.setMessage("");
@@ -1078,65 +1097,65 @@ export function TutorChat({
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-canvas text-ink">
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-2.5 sm:px-4">
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+      <header className="flex h-[52px] shrink-0 items-center justify-between gap-1.5 border-b border-line bg-surface px-2 sm:gap-2 sm:px-3">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
+          {!embedded ? shellActions?.navigationToggle : null}
           {!embedded ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setSidebarOpen((open) => !open)}
-                aria-label={sidebarOpen ? "Sembunyikan riwayat percakapan" : "Tampilkan riwayat percakapan"}
-                aria-expanded={sidebarOpen}
-                title={sidebarOpen ? "Sembunyikan sidebar" : "Tampilkan sidebar"}
-                className="hidden size-8 shrink-0 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text lg:inline-flex motion-reduce:transition-none"
-              >
-                {sidebarOpen ? (
-                  <PanelLeftClose className="size-4" aria-hidden="true" />
-                ) : (
-                  <PanelLeftOpen className="size-4" aria-hidden="true" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setHistoryOpen(true)}
-                aria-label="Buka riwayat percakapan"
-                title="Riwayat percakapan"
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text lg:hidden motion-reduce:transition-none"
-              >
-                <History className="size-4" aria-hidden="true" />
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.matchMedia("(min-width: 1200px)").matches) {
+                  setSidebarOpen((open) => !open);
+                } else {
+                  setHistoryOpen(true);
+                }
+              }}
+              aria-label="Tampilkan atau sembunyikan riwayat percakapan"
+              aria-expanded={sidebarOpen || historyOpen}
+              title="Riwayat percakapan"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text motion-reduce:transition-none"
+            >
+              <History className="size-4" aria-hidden="true" />
+            </button>
           ) : null}
 
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-[6px] bg-accent-soft">
+          <span
+            className={cn(
+              "flex size-7 shrink-0 items-center justify-center rounded-[6px] bg-accent-soft",
+              !embedded && "hidden",
+            )}
+          >
             <Sparkles className="size-3.5 text-accent-text" aria-hidden="true" />
           </span>
 
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <BrandHeading className="truncate font-sans text-sm font-semibold text-ink">
-              LearnCode AI
+              {embedded ? "LearnCode AI" : "AI Tutor"}
             </BrandHeading>
             <span
               className={cn(
-                "shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium",
+                "shrink-0 items-center gap-1.5 rounded-full border px-1.5 py-0.5 text-xs font-medium sm:px-2",
                 embedded ? "hidden sm:inline-flex" : "inline-flex",
                 aiConfigured
                   ? "border-accent/25 bg-accent-soft text-accent-text"
                   : "border-highlight/30 bg-highlight-soft text-ink",
               )}
               role="status"
+              aria-label={aiConfigured ? "AI aktif" : "Layanan AI tidak tersedia"}
               title={aiConfigured ? `AI Tutor aktif · Model ${modelLabel}` : "Layanan AI tidak tersedia"}
             >
               <span
                 className={cn("size-1.5 rounded-full", aiConfigured ? "bg-ok" : "bg-highlight")}
                 aria-hidden="true"
               />
-              <span>{aiConfigured ? "AI Tutor" : "Offline"}</span>
+              <span className="hidden min-[360px]:inline">
+                {aiConfigured ? (embedded ? "AI Tutor" : "AI aktif") : "Offline"}
+              </span>
             </span>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <TutorQuotaControl used={used} dailyLimit={dailyLimit} />
 
           {showHeaderNewChat ? (
@@ -1146,12 +1165,15 @@ export function TutorChat({
               variant="secondary"
               onClick={onNewChat}
               aria-label="Percakapan baru"
-              className="h-8 px-2.5"
+              className="hidden size-8 px-1.5 min-[400px]:inline-flex sm:w-auto sm:px-2.5"
             >
               <Plus aria-hidden="true" />
-              <span>Baru</span>
+              <span className="hidden sm:inline">Baru</span>
             </Button>
           ) : null}
+
+          {!embedded ? shellActions?.themeToggle : null}
+          {!embedded ? shellActions?.accountAvatar : null}
 
           {onClose ? (
             <button
@@ -1169,7 +1191,7 @@ export function TutorChat({
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {!embedded && sidebarOpen ? (
           <aside
-            className="hidden min-h-0 w-[17rem] shrink-0 border-r border-line lg:flex"
+            className="hidden min-h-0 w-[17rem] shrink-0 border-r border-line min-[1200px]:flex"
             aria-label="Riwayat percakapan"
           >
             <TutorConversationSidebar
@@ -1189,47 +1211,46 @@ export function TutorChat({
           </aside>
         ) : null}
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <TutorModeToolbar
-            mode={mode}
-            disabled={streaming}
-            onModeChange={chooseMode}
-          />
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <TutorMessageList
             messages={messages}
             error={error}
             loading={loadingConversation}
             copiedId={copiedId}
             forceScrollVersion={forceScrollVersion}
+            bottomInset={composerHeight + 16}
             canQuickReply={aiConfigured && remaining > 0 && !streaming}
             onCopy={copyMessage}
             onRetry={handleRetry}
             onDismissError={handleDismissError}
             onQuickReply={handleQuickReply}
           />
-          <TutorComposer
-            composerRef={composerRef}
-            onSubmitDraft={handleSubmitDraft}
-            mode={mode}
-            streaming={streaming}
-            onStop={handleStop}
-            aiConfigured={aiConfigured}
-            used={used}
-            dailyLimit={dailyLimit}
-            showCode={showCode}
-            onToggleCode={handleToggleCode}
-            initialCode={initialCode}
-            codeLanguage={codeLanguage}
-            onCodeLanguageChange={setCodeLanguage}
-            lessonId={lessonId}
-            fixedLesson={fixedLesson}
-            lessonOptions={lessonOptions}
-            onLessonChange={handleLessonChange}
-            language={language}
-            onLanguageChange={setLanguage}
-            formError={formError}
-            onClearFormError={handleClearFormError}
-          />
+          <div ref={composerContainerRef} className="absolute inset-x-0 bottom-0 z-10">
+            <TutorComposer
+              composerRef={composerRef}
+              onSubmitDraft={handleSubmitDraft}
+              mode={mode}
+              onModeChange={chooseMode}
+              streaming={streaming}
+              onStop={handleStop}
+              aiConfigured={aiConfigured}
+              used={used}
+              dailyLimit={dailyLimit}
+              showCode={showCode}
+              onToggleCode={handleToggleCode}
+              initialCode={initialCode}
+              codeLanguage={codeLanguage}
+              onCodeLanguageChange={setCodeLanguage}
+              lessonId={lessonId}
+              fixedLesson={fixedLesson}
+              lessonOptions={lessonOptions}
+              onLessonChange={handleLessonChange}
+              language={language}
+              onLanguageChange={setLanguage}
+              formError={formError}
+              onClearFormError={handleClearFormError}
+            />
+          </div>
         </div>
       </div>
 

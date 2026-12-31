@@ -1,0 +1,89 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { createCloudflareRecord, createStaticDeployment, decryptVercelToken, deleteCloudflareRecord, encryptVercelToken, parseWebkuFiles, RESERVED_SUBDOMAINS, validateSubdomain } from "@/lib/webku";
+
+afterEach(() => {
+  delete process.env.WEBKU_TOKEN_ENCRYPTION_KEY;
+  delete process.env.CLOUDFLARE_API_TOKEN;
+  delete process.env.CLOUDFLARE_ZONE_ID;
+  delete process.env.NEXT_PUBLIC_APP_URL;
+  vi.unstubAllGlobals();
+});
+
+describe("WebKu input validation", () => {
+  it("normalizes valid subdomain labels and rejects reserved or malformed names", () => {
+    expect(validateSubdomain(" My-Portfolio ")).toBe("my-portfolio");
+    for (const name of RESERVED_SUBDOMAINS) expect(validateSubdomain(name)).toBeNull();
+    expect(validateSubdomain("a")).toBeNull();
+    expect(validateSubdomain("-portfolio")).toBeNull();
+    expect(validateSubdomain("portfolio-")).toBeNull();
+    expect(validateSubdomain("two.words")).toBeNull();
+    expect(validateSubdomain("x".repeat(33))).toBeNull();
+  });
+
+  it("accepts only string HTML, CSS and JavaScript with a bounded combined payload", () => {
+    expect(parseWebkuFiles({ html: "<h1>hi</h1>", css: "h1 { color: green }", js: "" })).toEqual({ html: "<h1>hi</h1>", css: "h1 { color: green }", js: "" });
+    expect(parseWebkuFiles({ html: "ok", css: "", js: "", extra: "not allowed" })).toEqual({ html: "ok", css: "", js: "" });
+    expect(parseWebkuFiles({ html: "ok", css: 4, js: "" })).toBeNull();
+    expect(parseWebkuFiles({ html: "x".repeat(90_001), css: "", js: "" })).toBeNull();
+    expect(parseWebkuFiles(null)).toBeNull();
+  });
+});
+
+describe("WebKu provider boundaries", () => {
+  it("sends static deployment files to the supplied student project", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "dpl_123", url: "webku-test.vercel.app", readyState: "READY" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    process.env.NEXT_PUBLIC_APP_URL = "https://learncode.example";
+    const result = await createStaticDeployment("student-token", null, "prj_student", "webku-test", {
+      html: "<html><head></head><body><h1>Hi</h1></body></html>", css: "h1 { color: red }", js: "console.log('ready')",
+    }, "site-123");
+    expect(result.id).toBe("dpl_123");
+    const [input, init] = fetchMock.mock.calls[0]! as [URL, RequestInit];
+    expect(input.pathname).toBe("/v13/deployments");
+    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer student-token");
+    const body = JSON.parse(String(init.body)) as { project: string; files: { file: string; data: string }[] };
+    expect(body.project).toBe("prj_student");
+    expect(body.files[0]!.file).toBe("index.html");
+    expect(body.files[0]!.data).toContain("h1 { color: red }");
+    expect(body.files[0]!.data).toContain("console.log('ready')");
+    expect(body.files[0]!.data).toContain("https://learncode.example/webku/report/site-123");
+  });
+
+  it("creates unproxied Cloudflare CNAME records and deletes tracked records", async () => {
+    process.env.CLOUDFLARE_API_TOKEN = "cf-limited-token";
+    process.env.CLOUDFLARE_ZONE_ID = "zone-learncode";
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, result: { id: "record-1" } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, result: { id: "record-1" } }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const id = await createCloudflareRecord({ type: "CNAME", name: "demo.learncode.web.id", content: "cname.vercel-dns.com", comment: "WebKu demo" });
+    await deleteCloudflareRecord(id);
+    expect(id).toBe("record-1");
+    const create = fetchMock.mock.calls[0]! as [URL, RequestInit];
+    const payload = JSON.parse(String(create[1].body)) as { type: string; name: string; proxied: boolean; content: string };
+    expect(payload).toMatchObject({ type: "CNAME", name: "demo.learncode.web.id", content: "cname.vercel-dns.com", proxied: false });
+    expect(new Headers(create[1].headers).get("Authorization")).toBe("Bearer cf-limited-token");
+    expect(fetchMock.mock.calls[1]?.[0]).toContain("/dns_records/record-1");
+  });
+});
+
+describe("Vercel credential encryption", () => {
+  it("round-trips a token using authenticated encryption and unique IVs", () => {
+    process.env.WEBKU_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
+    const first = encryptVercelToken("vercel-secret-token");
+    const second = encryptVercelToken("vercel-secret-token");
+    expect(first).not.toBe(second);
+    expect(first).not.toContain("vercel-secret-token");
+    expect(decryptVercelToken(first)).toBe("vercel-secret-token");
+    const [iv, tag, ciphertext] = first.split(".");
+    const authTag = tag!;
+    const tampered = `${iv}.${authTag[0] === "A" ? "B" : "A"}${authTag.slice(1)}.${ciphertext}`;
+    expect(() => decryptVercelToken(tampered)).toThrow();
+  });
+
+  it("rejects a malformed encryption key", () => {
+    process.env.WEBKU_TOKEN_ENCRYPTION_KEY = "short";
+    expect(() => encryptVercelToken("token")).toThrow("must be 32 bytes");
+  });
+});

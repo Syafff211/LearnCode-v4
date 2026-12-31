@@ -45,7 +45,7 @@ export default async function AiTutorPage() {
   const modelLabel = aiSettings.model.split("/").at(-1)?.replaceAll("-", " ") ?? "Groq model";
 
   return (
-    <div className="flex h-[calc(100dvh-3.8125rem)] min-h-0 flex-col overflow-hidden">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <TutorChat
         initialConversations={conversations}
         lessonOptions={lessonOptions}
