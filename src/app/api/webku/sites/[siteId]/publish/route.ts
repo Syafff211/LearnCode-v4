@@ -1,6 +1,6 @@
 import { ApiError, handleRouteError, jsonOk, requireApiSession } from "@/lib/api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createCloudflareRecord, createStaticDeployment, deleteCloudflareRecord, getVercelToken, ProviderError, removeVercelDeployment, removeVercelDomain, unpublishWebkuSite, vercelRequest, WEBKU_DOMAIN, type WebkuSite } from "@/lib/webku";
+import { createCloudflareRecord, createStaticDeployment, deleteCloudflareRecord, ensureWebkuProjectDomain, getVercelToken, ProviderError, removeVercelDeployment, removeVercelDomain, unpublishWebkuSite, vercelRequest, WEBKU_DOMAIN, type WebkuSite } from "@/lib/webku";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,12 +76,30 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
     if (lockError || !locked) throw new ApiError(409, "publish_in_progress", "Publikasi sedang berjalan. Tunggu sebentar lalu periksa statusnya.");
 
     let projectIdValue = site.vercel_project_id;
+    if (projectIdValue) {
+      try {
+        await vercelRequest(tokenInfo.token, `/v9/projects/${encodeURIComponent(projectIdValue)}`, {}, tokenInfo.teamId);
+      } catch (error) {
+        if (!(error instanceof ProviderError) || error.status !== 404) throw error;
+        projectIdValue = null;
+      }
+    }
     if (!projectIdValue) {
-      const project = await vercelRequest<{ id?: string }>(tokenInfo.token, "/v10/projects", {
-        method: "POST", body: JSON.stringify({ name: projectName, framework: null, publicSource: false }),
-      }, tokenInfo.teamId);
-      if (!project.id) throw new Error("Vercel did not return a project id");
-      projectIdValue = project.id;
+      // Recover an existing exact-name WebKu project before creating a replacement.
+      const { projects = [] } = await vercelRequest<{ projects?: { id?: string; name?: string }[] }>(
+        tokenInfo.token,
+        `/v9/projects?limit=100&search=${encodeURIComponent(projectName)}`,
+        {},
+        tokenInfo.teamId,
+      );
+      projectIdValue = projects.find((candidate) => candidate.id && candidate.name === projectName)?.id ?? null;
+      if (!projectIdValue) {
+        const project = await vercelRequest<{ id?: string }>(tokenInfo.token, "/v10/projects", {
+          method: "POST", body: JSON.stringify({ name: projectName, framework: null, publicSource: false }),
+        }, tokenInfo.teamId);
+        projectIdValue = project.id ?? null;
+      }
+      if (!projectIdValue) throw new Error("Vercel did not return a project id");
       await admin.from("webku_sites").update({ vercel_project_id: projectIdValue }).eq("id", site.id).eq("user_id", userId);
     }
     projectId = projectIdValue;
@@ -98,8 +116,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
     }
     if (readyState === "ERROR" || readyState === "CANCELED") throw new Error("Vercel build did not complete successfully");
 
-    const added = await vercelRequest<{ verified?: boolean; verification?: { type: string; domain: string; value: string }[] }>(tokenInfo.token, `/v10/projects/${encodeURIComponent(projectId)}/domains`, { method: "POST", body: JSON.stringify({ name: domain }) }, tokenInfo.teamId);
-    domainAdded = true;
+    const added = await ensureWebkuProjectDomain(tokenInfo.token, tokenInfo.teamId, projectId, projectName, domain);
+    domainAdded = added.attachedByRequest;
     const saveDnsRecord = async (record: { type: "CNAME" | "TXT"; name: string; content: string; comment: string }) => {
       const id = await createCloudflareRecord(record);
       dnsRecords.push(id);

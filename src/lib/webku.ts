@@ -191,3 +191,68 @@ export async function removeVercelDomain(token: string, teamId: string | null, p
   if (response.status === 404) return;
   if (!response.ok) throw new ProviderError(`Vercel domain removal failed (${response.status})`, response.status);
 }
+
+export type VercelProjectDomain = {
+  verified?: boolean;
+  verification?: { type: string; domain: string; value: string }[];
+};
+
+async function getProjectDomain(token: string, teamId: string | null, projectId: string, domain: string): Promise<VercelProjectDomain | null> {
+  try {
+    return await vercelRequest<VercelProjectDomain>(token, `/v9/projects/${encodeURIComponent(projectId)}/domains/${encodeURIComponent(domain)}`, {}, teamId);
+  } catch (error) {
+    if (error instanceof ProviderError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+/**
+ * Attach the WebKu hostname to its project. Reuse an existing attachment on that
+ * project, or move it only from another project with this site's generated project name.
+ * Never detach the hostname from an unrelated project automatically.
+ */
+export async function ensureWebkuProjectDomain(
+  token: string,
+  teamId: string | null,
+  projectId: string,
+  projectName: string,
+  domain: string,
+): Promise<VercelProjectDomain & { attachedByRequest: boolean }> {
+  const domainPath = `/v9/projects/${encodeURIComponent(projectId)}/domains`;
+  const existing = await getProjectDomain(token, teamId, projectId, domain);
+  if (existing) return { ...existing, attachedByRequest: false };
+
+  const attach = () => vercelRequest<VercelProjectDomain>(token, domainPath, {
+    method: "POST", body: JSON.stringify({ name: domain }),
+  }, teamId);
+
+  try {
+    return { ...(await attach()), attachedByRequest: true };
+  } catch (error) {
+    const conflict = error instanceof ProviderError && /already in use|already assigned|already exists/i.test(error.message);
+    if (!conflict) throw error;
+
+    // Another concurrent publish may have attached it to the intended project.
+    const attachedToTarget = await getProjectDomain(token, teamId, projectId, domain);
+    if (attachedToTarget) return { ...attachedToTarget, attachedByRequest: false };
+
+    const { projects = [] } = await vercelRequest<{ projects?: { id?: string; name?: string }[] }>(
+      token,
+      `/v9/projects?limit=100&search=${encodeURIComponent(projectName)}`,
+      {},
+      teamId,
+    );
+    for (const candidate of projects) {
+      if (!candidate.id || candidate.id === projectId || candidate.name !== projectName) continue;
+      const staleAttachment = await getProjectDomain(token, teamId, candidate.id, domain);
+      if (!staleAttachment) continue;
+      await removeVercelDomain(token, teamId, candidate.id, domain);
+      return { ...(await attach()), attachedByRequest: true };
+    }
+
+    throw new ProviderError(
+      `Domain ${domain} is already attached to a different Vercel project. WebKu could not safely move it because it is not attached to an older WebKu project for this site.`,
+      error.status,
+    );
+  }
+}
