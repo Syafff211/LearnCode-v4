@@ -58,15 +58,23 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
   const dnsRecords: string[] = [];
   let projectId: string | null = null;
   let deploymentId: string | null = null;
+  let deploymentUrl: string | null = null;
   let deploymentCleanupFailed = false;
   let domainAdded = false;
   let userId = "";
+  let wasPublished = false;
+  let previousDeploymentId: string | null = null;
+  let previousDeploymentUrl: string | null = null;
+  let previousDnsRecordIds: string[] = [];
   try {
     const session = await requireApiSession();
     userId = session.user.id;
     const { siteId } = await params;
     site = await ownedSite(siteId, userId);
-    if (site.status === "published") throw new ApiError(409, "already_published", "Website ini sudah online.");
+    wasPublished = site.status === "published";
+    previousDeploymentId = site.deployment_id;
+    previousDeploymentUrl = site.deployment_url;
+    previousDnsRecordIds = [...(site.cloudflare_record_ids ?? [])];
     tokenInfo = await getVercelToken(userId);
     if (!tokenInfo) throw new ApiError(409, "vercel_not_connected", "Hubungkan akun Vercel terlebih dahulu.");
     const domain = `${site.subdomain}.${WEBKU_DOMAIN}`;
@@ -105,7 +113,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
     projectId = projectIdValue;
     const deployment = await createStaticDeployment(tokenInfo.token, tokenInfo.teamId, projectId, projectName, site.files, site.id);
     deploymentId = deployment.id;
-    await admin.from("webku_sites").update({ deployment_id: deployment.id, deployment_url: `https://${deployment.url}` }).eq("id", site.id).eq("user_id", userId);
+    deploymentUrl = `https://${deployment.url}`;
+    await admin.from("webku_sites").update({ deployment_id: deployment.id, deployment_url: deploymentUrl }).eq("id", site.id).eq("user_id", userId);
 
     // A static HTML deployment normally becomes READY quickly; poll briefly so Vercel accepts its domain alias.
     let readyState = deployment.readyState;
@@ -122,7 +131,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
       const ensured = await ensureCloudflareRecord(record);
       if (!ensured.created) return;
       dnsRecords.push(ensured.id);
-      const { error } = await admin.from("webku_sites").update({ cloudflare_record_ids: [...dnsRecords] }).eq("id", site!.id).eq("user_id", userId);
+      const { error } = await admin.from("webku_sites").update({ cloudflare_record_ids: [...previousDnsRecordIds, ...dnsRecords] }).eq("id", site!.id).eq("user_id", userId);
       if (error) throw new Error("Unable to track the created WebKu DNS record");
     };
     for (const verification of added.verification ?? []) {
@@ -136,7 +145,22 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
       // Cloudflare has accepted the TXT record, but DNS resolvers may take a few seconds to see it.
       await verifyVercelDomain(tokenInfo.token, tokenInfo.teamId, projectId, domain);
     }
-    await admin.from("webku_sites").update({ status: "published", cloudflare_record_ids: dnsRecords, last_error: null, published_at: new Date().toISOString(), disabled_at: null }).eq("id", site.id).eq("user_id", userId);
+    const { error: publishStateError } = await admin.from("webku_sites").update({
+      status: "published", cloudflare_record_ids: [...previousDnsRecordIds, ...dnsRecords],
+      deployment_id: deployment.id, deployment_url: deploymentUrl,
+      last_error: null, published_at: new Date().toISOString(), disabled_at: null,
+    }).eq("id", site.id).eq("user_id", userId);
+    if (publishStateError) throw new Error("Unable to save the published WebKu deployment");
+
+    // Vercel deployments are immutable. After the replacement is READY and recorded,
+    // remove the previous deployment so repeated publishes do not retain every version.
+    if (previousDeploymentId && previousDeploymentId !== deployment.id) {
+      try {
+        await removeVercelDeployment(tokenInfo.token, tokenInfo.teamId, previousDeploymentId);
+      } catch (cleanupError) {
+        console.error("Unable to remove the previous WebKu deployment after republish", cleanupError);
+      }
+    }
     return jsonOk({ published: true, domain: `https://${domain}`, deploymentUrl: `https://${deployment.url}`, deploymentState: readyState });
   } catch (error) {
     if (tokenInfo && projectId && site && domainAdded) {
@@ -150,7 +174,14 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
       try { await deleteCloudflareRecord(id); } catch { orphanDnsRecords.push(id); }
     }
     if (site && userId) {
-      await admin.from("webku_sites").update({ status: "error", cloudflare_record_ids: orphanDnsRecords, ...(deploymentId && !deploymentCleanupFailed ? { deployment_id: null, deployment_url: null } : {}), last_error: error instanceof Error ? error.message.slice(0, 500) : "publish_failed" }).eq("id", site.id).eq("user_id", userId);
+      const restorePreviousPublishedSite = wasPublished && Boolean(previousDeploymentId) && !domainAdded;
+      await admin.from("webku_sites").update({
+        status: restorePreviousPublishedSite ? "published" : "error",
+        cloudflare_record_ids: [...previousDnsRecordIds, ...orphanDnsRecords],
+        deployment_id: restorePreviousPublishedSite ? previousDeploymentId : deploymentId && deploymentCleanupFailed ? deploymentId : null,
+        deployment_url: restorePreviousPublishedSite ? previousDeploymentUrl : deploymentId && deploymentCleanupFailed ? deploymentUrl : null,
+        last_error: error instanceof Error ? error.message.slice(0, 500) : "publish_failed",
+      }).eq("id", site.id).eq("user_id", userId);
     }
     if (error instanceof ApiError) return handleRouteError(error);
     if (error instanceof ProviderError && error.status === 403) return handleRouteError(new ApiError(403, "vercel_permission", "Vercel menolak operasi ini. Pastikan akun yang terhubung memiliki izin membuat project dan deployment."));
