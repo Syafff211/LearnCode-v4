@@ -1,6 +1,6 @@
 import { ApiError, handleRouteError, jsonOk, requireApiSession } from "@/lib/api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createCloudflareRecord, createStaticDeployment, deleteCloudflareRecord, ensureWebkuProjectDomain, getVercelToken, ProviderError, removeVercelDeployment, removeVercelDomain, unpublishWebkuSite, vercelRequest, WEBKU_DOMAIN, type WebkuSite } from "@/lib/webku";
+import { createStaticDeployment, deleteCloudflareRecord, ensureCloudflareRecord, ensureWebkuProjectDomain, getVercelToken, ProviderError, removeVercelDeployment, removeVercelDomain, unpublishWebkuSite, vercelRequest, WEBKU_DOMAIN, type WebkuSite } from "@/lib/webku";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -119,8 +119,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
     const added = await ensureWebkuProjectDomain(tokenInfo.token, tokenInfo.teamId, projectId, projectName, domain);
     domainAdded = added.attachedByRequest;
     const saveDnsRecord = async (record: { type: "CNAME" | "TXT"; name: string; content: string; comment: string }) => {
-      const id = await createCloudflareRecord(record);
-      dnsRecords.push(id);
+      const ensured = await ensureCloudflareRecord(record);
+      if (!ensured.created) return;
+      dnsRecords.push(ensured.id);
       const { error } = await admin.from("webku_sites").update({ cloudflare_record_ids: [...dnsRecords] }).eq("id", site!.id).eq("user_id", userId);
       if (error) throw new Error("Unable to track the created WebKu DNS record");
     };

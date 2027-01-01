@@ -113,6 +113,34 @@ export async function createCloudflareRecord(record: { type: "CNAME" | "TXT"; na
   return result.result.id;
 }
 
+export async function ensureCloudflareRecord(
+  record: { type: "CNAME" | "TXT"; name: string; content: string; comment: string },
+): Promise<{ id: string; created: boolean }> {
+  const { token, zone } = cloudflareConfig();
+  const url = new URL(`https://api.cloudflare.com/client/v4/zones/${zone}/dns_records`);
+  url.searchParams.set("name", record.name);
+  url.searchParams.set("per_page", "100");
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+  const result = await response.json().catch(() => ({})) as {
+    success?: boolean;
+    result?: { id?: string; type?: string; name?: string; content?: string }[];
+    errors?: { message?: string }[];
+  };
+  if (!response.ok || !result.success) throw new ProviderError(result.errors?.[0]?.message ?? `Cloudflare DNS lookup failed (${response.status})`, response.status);
+
+  const normalizeName = (name: string) => name.toLowerCase().replace(/\.$/, "");
+  const normalizeContent = (type: string, content: string) => type.toUpperCase() === "CNAME" ? content.toLowerCase().replace(/\.$/, "") : content;
+  const existing = (result.result ?? []).filter((item) => item.name && normalizeName(item.name) === normalizeName(record.name));
+  const sameRecord = existing.find((item) => item.id && item.type?.toUpperCase() === record.type && item.content !== undefined && normalizeContent(record.type, item.content) === normalizeContent(record.type, record.content));
+  if (sameRecord?.id) return { id: sameRecord.id, created: false };
+
+  if (record.type === "CNAME" && existing.some((item) => ["A", "AAAA", "CNAME"].includes(item.type?.toUpperCase() ?? ""))) {
+    throw new ProviderError(`Cloudflare already has an A, AAAA, or CNAME record for ${record.name} with a different destination. The existing record was left untouched.`, 409);
+  }
+
+  return { id: await createCloudflareRecord(record), created: true };
+}
+
 export async function deleteCloudflareRecord(id: string): Promise<void> {
   const { token, zone } = cloudflareConfig();
   const response = await fetch(`https://api.cloudflare.com/client/v4/zones/${zone}/dns_records/${encodeURIComponent(id)}`, {

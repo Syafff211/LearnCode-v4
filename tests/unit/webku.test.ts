@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createCloudflareRecord, createStaticDeployment, decryptVercelToken, deleteCloudflareRecord, encryptVercelToken, parseWebkuFiles, RESERVED_SUBDOMAINS, validateSubdomain } from "@/lib/webku";
+import { createCloudflareRecord, createStaticDeployment, decryptVercelToken, deleteCloudflareRecord, encryptVercelToken, ensureCloudflareRecord, parseWebkuFiles, RESERVED_SUBDOMAINS, validateSubdomain } from "@/lib/webku";
 
 afterEach(() => {
   delete process.env.WEBKU_TOKEN_ENCRYPTION_KEY;
@@ -48,6 +48,33 @@ describe("WebKu provider boundaries", () => {
     expect(body.files[0]!.data).toContain("h1 { color: red }");
     expect(body.files[0]!.data).toContain("console.log('ready')");
     expect(body.files[0]!.data).toContain("https://learncode.example/webku/report/site-123");
+  });
+
+  it("reuses an existing matching Cloudflare CNAME instead of creating a duplicate", async () => {
+    process.env.CLOUDFLARE_API_TOKEN = "cf-limited-token";
+    process.env.CLOUDFLARE_ZONE_ID = "zone-learncode";
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      success: true,
+      result: [{ id: "record-existing", type: "CNAME", name: "demo.learncode.web.id", content: "CNAME.VERCEL-DNS.COM." }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await ensureCloudflareRecord({ type: "CNAME", name: "demo.learncode.web.id", content: "cname.vercel-dns.com", comment: "WebKu demo" });
+    expect(result).toEqual({ id: "record-existing", created: false });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((fetchMock.mock.calls[0]?.[0] as URL).searchParams.get("name")).toBe("demo.learncode.web.id");
+  });
+
+  it("does not overwrite a conflicting Cloudflare address record", async () => {
+    process.env.CLOUDFLARE_API_TOKEN = "cf-limited-token";
+    process.env.CLOUDFLARE_ZONE_ID = "zone-learncode";
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      success: true,
+      result: [{ id: "record-address", type: "A", name: "demo.learncode.web.id", content: "192.0.2.10" }],
+    }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(ensureCloudflareRecord({ type: "CNAME", name: "demo.learncode.web.id", content: "cname.vercel-dns.com", comment: "WebKu demo" }))
+      .rejects.toThrow("The existing record was left untouched");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("creates unproxied Cloudflare CNAME records and deletes tracked records", async () => {
