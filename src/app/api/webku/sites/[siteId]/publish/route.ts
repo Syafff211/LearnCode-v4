@@ -6,6 +6,19 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+async function verifyVercelDomain(token: string, teamId: string | null, projectId: string, domain: string) {
+  const delays = [1_500, 3_000, 5_000, 8_000];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await vercelRequest(token, `/v9/projects/${encodeURIComponent(projectId)}/domains/${encodeURIComponent(domain)}/verify`, { method: "POST", body: JSON.stringify({}) }, teamId);
+    } catch (error) {
+      const isDnsPropagationDelay = error instanceof ProviderError && error.message.toLowerCase().includes("missing required txt record");
+      if (!isDnsPropagationDelay || attempt >= delays.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+    }
+  }
+}
+
 async function ownedSite(siteId: string, userId: string): Promise<WebkuSite> {
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin.from("webku_sites").select("*").eq("id", siteId).eq("user_id", userId).maybeSingle();
@@ -101,7 +114,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
     const cname = process.env.WEBKU_VERCEL_CNAME_TARGET?.trim() || "cname.vercel-dns.com";
     await saveDnsRecord({ type: "CNAME", name: domain, content: cname, comment: `LearnCode WebKu ${site.id}` });
     if (added.verified === false) {
-      await vercelRequest(tokenInfo.token, `/v9/projects/${encodeURIComponent(projectId)}/domains/${encodeURIComponent(domain)}/verify`, { method: "POST", body: JSON.stringify({}) }, tokenInfo.teamId);
+      // Cloudflare has accepted the TXT record, but DNS resolvers may take a few seconds to see it.
+      await verifyVercelDomain(tokenInfo.token, tokenInfo.teamId, projectId, domain);
     }
     await admin.from("webku_sites").update({ status: "published", cloudflare_record_ids: dnsRecords, last_error: null, published_at: new Date().toISOString(), disabled_at: null }).eq("id", site.id).eq("user_id", userId);
     return jsonOk({ published: true, domain: `https://${domain}`, deploymentUrl: `https://${deployment.url}`, deploymentState: readyState });
