@@ -11,7 +11,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-accent text-accent-ink hover:bg-accent-hover active:bg-accent-hover",
+          "lc-primary-button bg-accent text-white hover:bg-accent-hover hover:text-white focus-visible:text-white active:bg-accent-hover active:text-white disabled:bg-accent-hover disabled:text-white disabled:opacity-100 disabled:border disabled:border-white/30 disabled:brightness-90 disabled:cursor-not-allowed",
         secondary:
           "border border-line-strong bg-surface text-ink hover:bg-surface-2 active:bg-surface-3",
         ghost: "text-ink-soft hover:bg-surface-2 hover:text-ink",

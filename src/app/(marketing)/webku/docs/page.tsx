@@ -6,7 +6,7 @@ import { canonicalUrl } from "@/lib/seo";
 
 const title = "WebKu Documentation — LearnCode";
 const description =
-  "Panduan menggunakan WebKu untuk membuat, menyimpan, dan memublikasikan situs HTML, CSS, dan JavaScript lewat akun Vercel milikmu.";
+  "Panduan membuat project multi-file dan aplikasi full-stack WebKu dengan framework yang didukung Vercel.";
 const pageUrl = canonicalUrl("/webku/docs");
 
 export const metadata: Metadata = {
@@ -25,7 +25,7 @@ export default function WebkuDocsPage() {
           <p className="eyebrow">LearnCode · Panduan produk</p>
           <h1 className="display-section mt-2">Dokumentasi WebKu</h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-muted">
-            WebKu membantu siswa membuat situs statis dengan HTML, CSS, dan JavaScript, menyimpan draf, lalu menerbitkannya melalui akun Vercel mereka sendiri.
+            WebKu menyediakan workspace project multi-file untuk membuat situs maupun aplikasi full-stack, lalu menerbitkannya melalui akun Vercel milikmu.
           </p>
         </header>
 
@@ -33,7 +33,7 @@ export default function WebkuDocsPage() {
           <section className="py-7 sm:py-8">
             <h2 className="display-title text-ink">1. Buat dan simpan situs</h2>
             <p className="mt-3">
-              Masuk ke LearnCode, buka <strong className="text-ink">Tools → WebKu</strong>, lalu buat situs dengan nama subdomain yang tersedia. Setiap akun dapat memiliki maksimal tiga situs. Tulis HTML, CSS, dan JavaScript di editor, jalankan preview tersandbox, kemudian pilih Simpan untuk menyimpan draf pada akunmu.
+              Masuk ke LearnCode, buka <strong className="text-ink">Tools → WebKu</strong>, lalu buat project dengan nama subdomain yang tersedia. Setiap akun dapat memiliki maksimal tiga project. Pilih template HTML/CSS/JavaScript atau Next.js full-stack, tambah file dari Explorer, atau impor project ZIP. Simpan draf untuk menyimpan seluruh struktur file di akunmu. Preview tersandbox di editor menjalankan halaman HTML sederhana; framework penuh dibangun oleh Vercel saat publish.
             </p>
           </section>
           <section className="py-7 sm:py-8">
@@ -48,10 +48,10 @@ export default function WebkuDocsPage() {
           <section className="py-7 sm:py-8">
             <h2 className="display-title text-ink">3. Terbitkan dan kelola situs</h2>
             <p className="mt-3">
-              Tekan Publish untuk membuat deployment statis pada project Vercel milikmu dan menghubungkan alamat <code className="font-mono text-xs">namasitus.learncode.web.id</code>. DNS dan validasi domain dikelola otomatis oleh LearnCode. Pembuatan sertifikat HTTPS dan pembaruan DNS dapat memerlukan waktu.
+              Tekan Publish untuk mengirim file project ke project Vercel milikmu. Vercel membangun framework yang dikenali dari manifest seperti <code className="font-mono text-xs">package.json</code> dan menjalankan backend/API pada runtime yang didukung Vercel. Domain <code className="font-mono text-xs">namasitus.learncode.web.id</code>, DNS, dan validasi domain dikelola otomatis oleh LearnCode. Build berlangsung di Vercel, bukan di server LearnCode.
             </p>
             <p className="mt-3">
-              WebKu mendukung HTML, CSS, dan JavaScript statis; bukan server backend, Node.js, atau database untuk situs terbitan. Unpublish melepas domain dan DNS serta menghentikan deployment publik. Hapus situs akan menghapus draf dan project WebKu terkait dari akun Vercel.
+              Pilih framework yang didukung build/runtime Vercel; ini bukan host container untuk runtime apa pun. LearnCode tidak menyediakan database khusus untuk setiap situs: hubungkan layanan database milikmu melalui environment variables di Pengaturan editor (tersedia setelah project Vercel dibuat). Nilai disimpan langsung di Vercel, tidak ditampilkan kembali, dan perlu publish ulang agar deployment baru memakainya. Jangan unggah file <code className="font-mono text-xs">.env</code>, token, atau rahasia ke ZIP. Maksimal 100 file, 1 MB per file, dan 2,5 MB total per project; folder <code className="font-mono text-xs">node_modules</code> tidak perlu diimpor. Unpublish melepas domain dan DNS; menghapus situs juga menghapus project WebKu terkait dari akun Vercel.
             </p>
           </section>
           <section className="py-7 sm:py-8">

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createCloudflareRecord, createStaticDeployment, decryptVercelToken, deleteCloudflareRecord, encryptVercelToken, ensureCloudflareRecord, parseWebkuFiles, RESERVED_SUBDOMAINS, validateSubdomain } from "@/lib/webku";
+import { createCloudflareRecord, createWebkuDeployment, decryptVercelToken, deleteCloudflareRecord, encryptVercelToken, ensureCloudflareRecord, parseWebkuFiles, RESERVED_SUBDOMAINS, validateSubdomain } from "@/lib/webku";
+import { fromWebkuEditorFiles, inferVercelFramework, normalizeWebkuPath, toWebkuEditorFiles, WEBKU_PROJECT_FORMAT } from "@/lib/webku-project";
 
 afterEach(() => {
   delete process.env.WEBKU_TOKEN_ENCRYPTION_KEY;
@@ -21,12 +22,33 @@ describe("WebKu input validation", () => {
     expect(validateSubdomain("x".repeat(33))).toBeNull();
   });
 
-  it("accepts only string HTML, CSS and JavaScript with a bounded combined payload", () => {
-    expect(parseWebkuFiles({ html: "<h1>hi</h1>", css: "h1 { color: green }", js: "" })).toEqual({ html: "<h1>hi</h1>", css: "h1 { color: green }", js: "" });
-    expect(parseWebkuFiles({ html: "ok", css: "", js: "", extra: "not allowed" })).toEqual({ html: "ok", css: "", js: "" });
+  it("migrates old three-buffer drafts to a multi-file project manifest", () => {
+    expect(parseWebkuFiles({ html: "<h1>hi</h1>", css: "h1 { color: green }", js: "" })).toEqual({
+      format: WEBKU_PROJECT_FORMAT,
+      files: { "index.html": "<h1>hi</h1>", "styles.css": "h1 { color: green }", "script.js": "" },
+      legacy: true,
+    });
+    expect(parseWebkuFiles({ html: "ok", css: "", js: "", extra: "ignored legacy property" })?.files["index.html"]).toBe("ok");
     expect(parseWebkuFiles({ html: "ok", css: 4, js: "" })).toBeNull();
-    expect(parseWebkuFiles({ html: "x".repeat(90_001), css: "", js: "" })).toBeNull();
+    expect(parseWebkuFiles({ html: "x".repeat(1_000_001), css: "", js: "" })).toBeNull();
     expect(parseWebkuFiles(null)).toBeNull();
+  });
+
+  it("round-trips an editable project tree and rejects unsafe or secret paths", () => {
+    const editorFiles = { html: "<main />", css: "", js: "", "app/page.tsx": "export default function Page() { return <main /> }", "package.json": "{}" };
+    const project = fromWebkuEditorFiles(editorFiles);
+    expect(project?.files).toMatchObject({ "index.html": "<main />", "app/page.tsx": editorFiles["app/page.tsx"] });
+    expect(toWebkuEditorFiles(project)).toEqual(editorFiles);
+    expect(normalizeWebkuPath("../secret.js")).toBeNull();
+    expect(normalizeWebkuPath(".env.local")).toBeNull();
+    expect(normalizeWebkuPath(".env.example")).toBe(".env.example");
+    expect(normalizeWebkuPath("public/logo.svg")).toBe("public/logo.svg");
+    expect(fromWebkuEditorFiles({ html: "", css: "", js: "", "../../bad": "x" })).toBeNull();
+  });
+
+  it("detects Vercel-supported app frameworks from package manifests", () => {
+    const project = parseWebkuFiles({ format: WEBKU_PROJECT_FORMAT, files: { "package.json": JSON.stringify({ dependencies: { next: "16.0.0" } }), "app/page.tsx": "export default function Page() {}" } });
+    expect(project && inferVercelFramework(project)).toBe("nextjs");
   });
 });
 
@@ -35,9 +57,9 @@ describe("WebKu provider boundaries", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "dpl_123", url: "webku-test.vercel.app", readyState: "READY" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     process.env.NEXT_PUBLIC_APP_URL = "https://learncode.example";
-    const result = await createStaticDeployment("student-token", null, "prj_student", "webku-test", {
+    const result = await createWebkuDeployment("student-token", null, "prj_student", "webku-test", parseWebkuFiles({
       html: "<html><head></head><body><h1>Hi</h1></body></html>", css: "h1 { color: red }", js: "console.log('ready')",
-    }, "site-123");
+    })!, "site-123");
     expect(result.id).toBe("dpl_123");
     const [input, init] = fetchMock.mock.calls[0]! as [URL, RequestInit];
     expect(input.pathname).toBe("/v13/deployments");
@@ -48,6 +70,27 @@ describe("WebKu provider boundaries", () => {
     expect(body.files[0]!.data).toContain("h1 { color: red }");
     expect(body.files[0]!.data).toContain("console.log('ready')");
     expect(body.files[0]!.data).toContain("https://learncode.example/webku/report/site-123");
+  });
+
+  it("uploads Vercel-supported full-stack project sources and binary assets without inlining them", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "dpl_next", url: "webku-next.vercel.app", readyState: "READY" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    process.env.NEXT_PUBLIC_APP_URL = "https://learncode.example";
+    const project = parseWebkuFiles({
+      format: WEBKU_PROJECT_FORMAT,
+      files: {
+        "package.json": JSON.stringify({ dependencies: { next: "16.4.2" } }),
+        "app/page.tsx": "export default function Page() { return <h1>Full stack</h1> }",
+        "app/api/hello/route.ts": "export async function GET() { return Response.json({ ok: true }) }",
+        "public/logo.png": "data:image/png;base64,AQID",
+      },
+    })!;
+    await createWebkuDeployment("student-token", null, "prj_student", "webku-next", project, "site-next");
+    const [, init] = fetchMock.mock.calls[0]! as [URL, RequestInit];
+    const body = JSON.parse(String(init.body)) as { projectSettings: { framework: string }; files: { file: string; data: string; encoding: string }[] };
+    expect(body.projectSettings.framework).toBe("nextjs");
+    expect(body.files.find((file) => file.file === "app/api/hello/route.ts")?.data).toContain("Response.json");
+    expect(body.files.find((file) => file.file === "public/logo.png")).toMatchObject({ data: "AQID", encoding: "base64" });
   });
 
   it("reuses an existing matching Cloudflare CNAME instead of creating a duplicate", async () => {

@@ -7,6 +7,7 @@ import {
   Award,
   BookOpen,
   Code2,
+  Crown,
   Globe2,
   LayoutDashboard,
   LogOut,
@@ -135,7 +136,21 @@ function SidebarContent({
             </ul>
           </div>
         ))}
-        <div className="border-t border-line pt-4">
+        <div className="space-y-1 border-t border-line pt-4">
+          <Link
+            href="/upgrade"
+            onClick={onNavigate}
+            aria-current={pathname.startsWith("/upgrade") ? "page" : undefined}
+            title={collapsed ? "Upgrade" : undefined}
+            className={cn(
+              "flex min-h-10 items-center gap-3 rounded-[6px] px-2.5 text-sm transition-colors",
+              collapsed && "md:justify-center md:px-0",
+              pathname.startsWith("/upgrade") ? "bg-accent-soft font-medium text-accent-text" : "text-ink-soft hover:bg-surface-2 hover:text-ink",
+            )}
+          >
+            <Crown className="size-[17px] shrink-0" aria-hidden="true" />
+            <span className={cn("truncate", collapsed && "md:hidden")}>Upgrade</span>
+          </Link>
           <Link
             href="/settings"
             onClick={onNavigate}

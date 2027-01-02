@@ -45,7 +45,7 @@
   --lc-line: #2d2e27;
   --lc-line-strong: #45463c;
   --lc-accent: #2f7158;
-  --lc-accent-hover: #3a8368;
+  --lc-accent-hover: #397e63;
   --lc-accent-ink: #ffffff;
   --lc-accent-text: #a9cfb9;
   --lc-accent-soft: #1d2f26;
@@ -59,6 +59,34 @@
   --lc-code-line: #2a2b24;
   --lc-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
   color-scheme: dark;
+}
+
+.copilot-thinking-shimmer {
+  background: linear-gradient(100deg, var(--lc-muted) 20%, var(--lc-ink) 45%, var(--lc-muted) 70%);
+  background-size: 220% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: copilot-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes copilot-shimmer {
+  to { background-position: -220% 0; }
+}
+
+.webku-ai-change-line {
+  background: color-mix(in srgb, var(--lc-accent) 18%, transparent);
+  animation: webku-change-fade 4s ease-out forwards;
+}
+
+@keyframes webku-change-fade {
+  from { background-color: color-mix(in srgb, var(--lc-accent) 28%, transparent); }
+  to { background-color: transparent; }
+}
+
+.webku-ai-change-glyph {
+  background: var(--lc-accent);
+  width: 3px !important;
+  margin-left: 3px;
 }
 
 @theme inline {
@@ -141,6 +169,24 @@ select,
 button {
   font: inherit;
   color: inherit;
+}
+
+/* This scoped foreground overrides the global button reset only for green
+   primary actions, preserving white and outline button variants unchanged. */
+
+/* Keep the primary green action foreground (and its currentColor icons) white
+   in every interaction state, including a Button rendered as an anchor. */
+.lc-primary-button,
+.lc-primary-button:hover,
+.lc-primary-button:focus-visible,
+.lc-primary-button:active,
+.lc-primary-button:disabled,
+.lc-primary-button[aria-disabled="true"] {
+  color: var(--lc-accent-ink);
+}
+
+.lc-primary-button svg {
+  color: var(--lc-accent-ink);
 }
 
 /* Thin, unobtrusive scrollbars where supported. */
@@ -1052,5 +1098,16 @@ button {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .copilot-thinking-shimmer {
+    animation: none !important;
+    background: none;
+    color: var(--lc-muted);
+  }
+
+  .webku-ai-change-line {
+    animation: none !important;
+    background-color: color-mix(in srgb, var(--lc-accent) 18%, transparent) !important;
   }
 }

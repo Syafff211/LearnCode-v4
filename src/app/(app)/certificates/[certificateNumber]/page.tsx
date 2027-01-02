@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Download, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Download, Lock, ShieldCheck } from "lucide-react";
 
 import { CertificateCard } from "@/components/certificates/certificate-card";
 import { CopyButton } from "@/components/learning/copy-button";
@@ -12,6 +12,7 @@ import { requireProfile } from "@/lib/auth";
 import { getOwnedCertificate } from "@/lib/data/certificates";
 import { getAppUrl } from "@/lib/env";
 import { formatScore } from "@/lib/utils";
+import { getSubscriptionEntitlement } from "@/lib/subscription/service";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,10 @@ export default async function CertificateDetailPage({ params }: PageProps) {
   if (!numberPattern.test(certificateNumber)) notFound();
 
   const { user } = await requireProfile(`/certificates/${certificateNumber}`);
-  const certificate = await getOwnedCertificate(user.id, certificateNumber);
+  const [certificate, entitlement] = await Promise.all([
+    getOwnedCertificate(user.id, certificateNumber),
+    getSubscriptionEntitlement(user.id),
+  ]);
   if (!certificate) notFound();
 
   const baseUrl = await resolveBaseUrl();
@@ -58,6 +62,7 @@ export default async function CertificateDetailPage({ params }: PageProps) {
           Semua sertifikat
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          {entitlement.planKey !== "advanced" ? <Button asChild size="sm" variant="secondary"><Link href="/upgrade"><Lock aria-hidden="true" />Tema eksklusif</Link></Button> : null}
           {certificate.revoked_at ? (
             <Button size="sm" variant="secondary" disabled title="Unduhan dinonaktifkan karena sertifikat dicabut">
               <Download aria-hidden="true" />
@@ -90,6 +95,7 @@ export default async function CertificateDetailPage({ params }: PageProps) {
             finalScore={certificate.final_score}
             issuedAt={certificate.issued_at}
             revokedAt={certificate.revoked_at ?? null}
+            theme={entitlement.planKey === "advanced" ? "advanced" : "classic"}
           />
 
           {certificate.revoked_at ? (

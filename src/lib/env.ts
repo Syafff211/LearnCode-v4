@@ -42,6 +42,8 @@ const serverEnvSchema = z.object({
   GROQ_MODEL: z.string().trim().min(1).default(DEFAULT_GROQ_MODEL),
   AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(128).max(4096).default(1200),
   AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(5000).max(120_000).default(45_000),
+  MAHIPAY_API_KEY: z.string().trim().regex(/^pg_(?:test|live)_.+$/).optional(),
+  MAHIPAY_WEBHOOK_SECRET: z.string().trim().min(16).optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
@@ -79,6 +81,8 @@ export function parseServerEnv(
     GROQ_MODEL: emptyToUndefined(source.GROQ_MODEL),
     AI_MAX_OUTPUT_TOKENS: emptyToUndefined(source.AI_MAX_OUTPUT_TOKENS),
     AI_REQUEST_TIMEOUT_MS: emptyToUndefined(source.AI_REQUEST_TIMEOUT_MS),
+    MAHIPAY_API_KEY: emptyToUndefined(source.MAHIPAY_API_KEY),
+    MAHIPAY_WEBHOOK_SECRET: emptyToUndefined(source.MAHIPAY_WEBHOOK_SECRET),
   });
   if (!parsed.success) {
     return {

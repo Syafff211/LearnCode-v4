@@ -2,26 +2,20 @@ import "server-only";
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { inferVercelFramework, isWebkuFullStackProject, parseWebkuProject, type WebkuProject } from "@/lib/webku-project";
+import { injectLearnCodeWatermark } from "@/lib/webku-watermark";
 
 export const WEBKU_DOMAIN = "learncode.web.id";
 export const RESERVED_SUBDOMAINS = new Set(["www", "admin", "login", "api", "support"]);
-export type WebkuFiles = { html: string; css: string; js: string };
+export type WebkuFiles = WebkuProject;
+export { parseWebkuProject as parseWebkuFiles };
 export type WebkuSite = {
-  id: string; user_id: string; subdomain: string; title: string; files: WebkuFiles;
+  id: string; user_id: string; subdomain: string; title: string; files: WebkuProject;
   status: "draft" | "deploying" | "published" | "disabled" | "error";
   vercel_project_id: string | null; deployment_id: string | null; deployment_url: string | null;
   cloudflare_record_ids: string[]; last_error: string | null; published_at: string | null;
-  disabled_at: string | null; created_at: string; updated_at: string;
+  disabled_at: string | null; watermark_enabled: boolean; created_at: string; updated_at: string;
 };
-
-export function parseWebkuFiles(value: unknown): WebkuFiles | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
-  if (!["html", "css", "js"].every((key) => typeof record[key] === "string")) return null;
-  const files = { html: record.html as string, css: record.css as string, js: record.js as string };
-  if (Buffer.byteLength(JSON.stringify(files), "utf8") > 90_000) return null;
-  return files;
-}
 
 export function validateSubdomain(value: string): string | null {
   const slug = value.trim().toLowerCase();
@@ -151,28 +145,93 @@ export async function deleteCloudflareRecord(id: string): Promise<void> {
   if (!response.ok || result.success === false) throw new ProviderError(result.errors?.[0]?.message ?? `Cloudflare delete error (${response.status})`, response.status);
 }
 
-export async function createStaticDeployment(token: string, teamId: string | null, projectId: string, projectName: string, files: WebkuFiles, siteId: string) {
-  const html = files.html.replace(/<\/script/gi, "<\\/script");
-  const style = `<style>\n${files.css.replace(/<\/style/gi, "<\\/style")}\n</style>`;
-  const script = `<script>\n${files.js.replace(/<\/script/gi, "<\\/script")}\n</script>`;
+export async function createWebkuDeployment(token: string, teamId: string | null, projectId: string, projectName: string, project: WebkuFiles, siteId: string, enableVisitorStats = false, includeFreeWatermark = false) {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is required to publish a WebKu site");
   const reportUrl = new URL(`/webku/report/${encodeURIComponent(siteId)}`, appUrl).toString();
   const reportFooter = `<footer style="margin:2rem auto 1rem;padding:0 1rem;text-align:center;font:12px system-ui,sans-serif;color:#777"><a href="${reportUrl}" rel="noopener noreferrer">Laporkan penyalahgunaan</a></footer>`;
-  let document = html;
-  if (/<\/head\s*>/i.test(document)) document = document.replace(/<\/head\s*>/i, `${style}</head>`);
-  else document = `${style}${document}`;
-  if (/<\/body\s*>/i.test(document)) document = document.replace(/<\/body\s*>/i, `${script}${reportFooter}</body>`);
-  else document += `${script}${reportFooter}`;
+  const analyticsScriptUrl = new URL("/api/webku/analytics/script", appUrl).toString();
+  const supportsVisitorStats = Boolean(project.files["index.html"] || project.files["app/layout.tsx"] || project.files["src/app/layout.tsx"]);
+  const analyticsEnabled = enableVisitorStats && supportsVisitorStats;
+  const analyticsScriptTag = analyticsEnabled ? `<script defer src="${analyticsScriptUrl}" data-site-id="${siteId}"></script>` : "";
+  const deploymentFiles = Object.entries(project.files).map(([file, data]) => {
+    const binary = /^data:[^;,]+;base64,([A-Za-z0-9+/=]+)$/.exec(data);
+    return binary
+      ? { file, data: binary[1]!, encoding: "base64" }
+      : { file, data, encoding: "utf-8" };
+  });
+  const indexHtml = project.files["index.html"];
+  if (project.legacy && indexHtml !== undefined) {
+    const html = indexHtml.replace(/<\/script/gi, "<\\/script");
+    const style = `<style>\n${project.files["styles.css"]?.replace(/<\/style/gi, "<\\/style") ?? ""}\n</style>`;
+    const script = `<script>\n${project.files["script.js"]?.replace(/<\/script/gi, "<\\/script") ?? ""}\n</script>`;
+    let document = html;
+    if (/<\/head\s*>/i.test(document)) document = document.replace(/<\/head\s*>/i, `${style}</head>`);
+    else document = `${style}${document}`;
+    if (/<\/body\s*>/i.test(document)) document = document.replace(/<\/body\s*>/i, `${script}${reportFooter}</body>`);
+    else document += `${script}${reportFooter}`;
+    deploymentFiles.splice(0, deploymentFiles.length, { file: "index.html", data: document, encoding: "utf-8" });
+  } else if (indexHtml !== undefined && !isWebkuFullStackProject(project)) {
+    const index = deploymentFiles.findIndex((file) => file.file === "index.html");
+    let document = indexHtml;
+    const css = project.files["styles.css"];
+    if (css && !/<link\b[^>]*href=["'][^"']*styles\.css(?:[?#][^"']*)?["']/i.test(document)) {
+      const style = `<style>\n${css.replace(/<\/style/gi, "<\\/style")}\n</style>`;
+      document = /<\/head\s*>/i.test(document) ? document.replace(/<\/head\s*>/i, `${style}</head>`) : `${style}${document}`;
+    }
+    const js = project.files["script.js"];
+    if (js && !/<script\b[^>]*src=["'][^"']*script\.js(?:[?#][^"']*)?["']/i.test(document)) {
+      const script = `<script>\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`;
+      document = /<\/body\s*>/i.test(document) ? document.replace(/<\/body\s*>/i, `${script}${reportFooter}</body>`) : `${document}${script}${reportFooter}`;
+    } else {
+      document = /<\/body\s*>/i.test(document) ? document.replace(/<\/body\s*>/i, `${reportFooter}</body>`) : `${document}${reportFooter}`;
+    }
+    if (index >= 0) deploymentFiles[index] = { file: "index.html", data: document, encoding: "utf-8" };
+  }
+  if (analyticsScriptTag) {
+    const staticIndex = deploymentFiles.find((file) => file.file === "index.html" && file.encoding === "utf-8");
+    if (staticIndex) {
+      const document = String(staticIndex.data);
+      if (!document.includes("data-site-id=\"" + siteId + "\"")) {
+        staticIndex.data = /<\/head\s*>/i.test(document)
+          ? document.replace(/<\/head\s*>/i, `${analyticsScriptTag}</head>`)
+          : `${analyticsScriptTag}${document}`;
+      }
+    } else if (isWebkuFullStackProject(project)) {
+      const layoutPath = ["app/layout.tsx", "src/app/layout.tsx"].find((path) => typeof project.files[path] === "string");
+      if (layoutPath) {
+        const original = project.files[layoutPath]!;
+        if (!original.includes("learncode-webku-analytics")) {
+          const scriptImportPattern = /import\s+Script\s+from\s+["']next\/script["']/;
+          const hasClientDirective = /^\s*["']use client["'];/.test(original);
+          const scriptImport = scriptImportPattern.test(original) ? "" : 'import Script from "next/script";\n';
+          if (!hasClientDirective) {
+            const layout = `${scriptImport}${original}`;
+            const tag = `<Script id="learncode-webku-analytics" src="${analyticsScriptUrl}" data-site-id="${siteId}" strategy="afterInteractive" />`;
+            const updated = layout.replace(/<\/body\s*>/i, `${tag}</body>`);
+            const layoutFile = deploymentFiles.find((file) => file.file === layoutPath);
+            if (layoutFile && updated !== layout) layoutFile.data = updated;
+          }
+        }
+      }
+    }
+  }
+  if (includeFreeWatermark && !injectLearnCodeWatermark(deploymentFiles)) {
+    throw new Error("Watermark LearnCode tidak dapat disisipkan otomatis pada struktur project ini. Gunakan layout HTML/Next.js/SvelteKit/Astro/Nuxt yang didukung sebelum publish dengan paket Gratis.");
+  }
+  const framework = inferVercelFramework(project);
+  if (isWebkuFullStackProject(project) && !framework && !project.files["vercel.json"]) {
+    throw new Error("Tambahkan konfigurasi framework Vercel yang didukung atau vercel.json sebelum publish aplikasi full-stack.");
+  }
   const { id, url, readyState } = await vercelRequest<{ id: string; url: string; readyState: string }>(token, "/v13/deployments?skipAutoDetectionConfirmation=1", {
     method: "POST",
     body: JSON.stringify({
       name: projectName, project: projectId, target: "production",
-      files: [{ file: "index.html", data: document, encoding: "utf-8" }],
-      projectSettings: { framework: null, buildCommand: null, installCommand: null, outputDirectory: null, devCommand: null },
+      files: deploymentFiles,
+      projectSettings: { framework, buildCommand: null, installCommand: null, outputDirectory: null, devCommand: null },
     }),
   }, teamId);
-  return { id, url, readyState };
+  return { id, url, readyState, analyticsEnabled };
 }
 
 export async function unpublishWebkuSite(site: WebkuSite, userId: string): Promise<void> {

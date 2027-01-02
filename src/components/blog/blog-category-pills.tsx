@@ -16,7 +16,7 @@ export function BlogCategoryPills({
         aria-current={!activeSlug ? "page" : undefined}
         className={`inline-flex min-h-9 items-center rounded-full border px-3.5 text-xs transition-colors motion-reduce:transition-none ${
           !activeSlug
-            ? "border-accent bg-accent text-accent-ink"
+            ? "lc-primary-button border-accent bg-accent text-accent-ink"
             : "border-line-strong bg-surface text-ink-soft hover:bg-surface-2"
         }`}
       >
@@ -31,7 +31,7 @@ export function BlogCategoryPills({
             aria-current={active ? "page" : undefined}
             className={`inline-flex min-h-9 items-center rounded-full border px-3.5 text-xs transition-colors motion-reduce:transition-none ${
               active
-                ? "border-accent bg-accent text-accent-ink"
+                ? "lc-primary-button border-accent bg-accent text-accent-ink"
                 : "border-line-strong bg-surface text-ink-soft hover:bg-surface-2"
             }`}
           >

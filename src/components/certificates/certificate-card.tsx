@@ -12,6 +12,7 @@ export function CertificateCard({
   finalScore,
   issuedAt,
   revokedAt = null,
+  theme = "classic",
 }: {
   recipientName: string;
   courseTitle: string;
@@ -20,11 +21,13 @@ export function CertificateCard({
   finalScore: number;
   issuedAt: string;
   revokedAt?: string | null;
+  theme?: "classic" | "advanced";
 }) {
+  const advancedTheme = theme === "advanced";
   return (
     <article
       aria-label={revokedAt ? "Pratinjau sertifikat (dicabut)" : "Pratinjau sertifikat"}
-      className="relative rounded-[6px] border border-line bg-[#faf9f5] p-2 text-[#191814] shadow-[0_1px_2px_rgb(25_24_20_/_0.06)]"
+      className={`relative rounded-[6px] border p-2 shadow-[0_1px_2px_rgb(25_24_20_/_0.06)] ${advancedTheme ? "border-[#77629b] bg-[#f7f4ff] text-[#20182e]" : "border-line bg-[#faf9f5] text-[#191814]"}`}
     >
       {revokedAt ? (
         <div className="absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 rotate-[-6deg] border-y border-[#a72a1f]/40 bg-[#faeeec]/90 py-2 text-center">
@@ -33,14 +36,14 @@ export function CertificateCard({
           </p>
         </div>
       ) : null}
-      <div className="relative aspect-[1.414/1] overflow-hidden rounded-[3px] border border-[#d9d3c4] px-[7%] py-[6.5%]">
+      <div className={`relative aspect-[1.414/1] overflow-hidden rounded-[3px] border px-[7%] py-[6.5%] ${advancedTheme ? "border-[#d8cce8]" : "border-[#d9d3c4]"}`}>
         <div
-          className="pointer-events-none absolute inset-[2.6%] rounded-[2px] border border-[#c9c2b0]"
+          className={`pointer-events-none absolute inset-[2.6%] rounded-[2px] border ${advancedTheme ? "border-[#c5b5dc]" : "border-[#c9c2b0]"}`}
           aria-hidden="true"
         />
         <div className="relative flex h-full flex-col">
           <div className="flex items-start justify-between gap-4">
-            <p className="font-serif text-[0.95rem] tracking-[0.02em]">LearnCode</p>
+            <div><p className="font-serif text-[0.95rem] tracking-[0.02em]">LearnCode</p>{advancedTheme ? <p className="mt-1 font-mono text-[6px] uppercase tracking-[0.18em] text-[#604783]">✦ Tema eksklusif Starlight</p> : null}</div>
             <p className="text-right font-mono text-[8px] uppercase leading-relaxed tracking-[0.16em] text-[#6a675e]">
               Sertifikat penyelesaian
               <br />
@@ -58,7 +61,7 @@ export function CertificateCard({
             <p className="mt-[4%] max-w-[85%] text-[clamp(0.65rem,1.4vw,0.8rem)] leading-relaxed text-[#3f3d36]">
               atas penyelesaian seluruh lesson dan kelulusan quiz pada kursus
             </p>
-            <p className="mt-[1.5%] font-serif text-[clamp(0.95rem,2.6vw,1.5rem)] leading-snug text-[#1e4c3d]">
+            <p className={`mt-[1.5%] font-serif text-[clamp(0.95rem,2.6vw,1.5rem)] leading-snug ${advancedTheme ? "text-[#4f357f]" : "text-[#1e4c3d]"}`}>
               {courseTitle}
             </p>
           </div>

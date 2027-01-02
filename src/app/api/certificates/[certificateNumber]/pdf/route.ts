@@ -3,6 +3,7 @@ import { buildCertificatePdf } from "@/lib/certificate/pdf";
 import { getOwnedCertificate } from "@/lib/data/certificates";
 import { certificateLimiter } from "@/lib/rate-limit";
 import { getPlatformSettings } from "@/lib/platform";
+import { getSubscriptionEntitlement } from "@/lib/subscription/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export async function GET(
       );
     }
 
-    const platform = await getPlatformSettings();
+    const [platform, entitlement] = await Promise.all([getPlatformSettings(), getSubscriptionEntitlement(user.id)]);
     const pdf = await buildCertificatePdf({
       recipientName: certificate.recipient_name,
       courseTitle: certificate.course_title_snapshot,
@@ -52,6 +53,7 @@ export async function GET(
       issuedAt: certificate.issued_at,
       platformName: platform.platformName,
       signature: platform.certificateSignature,
+      theme: entitlement.planKey === "advanced" ? "advanced" : "classic",
     });
 
     return new Response(Buffer.from(pdf), {

@@ -7,6 +7,7 @@ import { getAiSettings } from "@/lib/ai/settings";
 import { profileLanguage, requireProfile } from "@/lib/auth";
 import { getLessonWorkspace } from "@/lib/data/learning";
 import { isAIConfigured } from "@/lib/env";
+import { getSubscriptionEntitlement } from "@/lib/subscription/service";
 import { renderMarkdown } from "@/lib/markdown";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function LearnLessonPage({ params }: PageProps) {
   const { lessonSlug } = await params;
   const { user, profile, supabase } = await requireProfile(`/learn/${lessonSlug}`);
-  const aiSettings = await getAiSettings();
+  const [aiSettings, entitlement] = await Promise.all([getAiSettings(), getSubscriptionEntitlement(user.id)]);
   const lesson = await getLessonWorkspace(user.id, lessonSlug);
   if (!lesson) notFound();
 
@@ -60,7 +61,7 @@ export default async function LearnLessonPage({ params }: PageProps) {
         lessonTitle: lesson.title,
         defaultLanguage: profileLanguage(profile),
         initialUsed: Number(usage?.message_count ?? 0),
-        dailyLimit: aiSettings.dailyMessageLimit,
+        dailyLimit: entitlement.limits.dailyAiQuota,
         aiConfigured: isAIConfigured() && aiSettings.enabled,
       }}
     />

@@ -1,6 +1,7 @@
 import { ApiError, handleRouteError, jsonOk, requireApiSession } from "@/lib/api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createStaticDeployment, deleteCloudflareRecord, ensureCloudflareRecord, ensureWebkuProjectDomain, getVercelToken, ProviderError, removeVercelDeployment, removeVercelDomain, unpublishWebkuSite, vercelRequest, WEBKU_DOMAIN, type WebkuSite } from "@/lib/webku";
+import { getSubscriptionEntitlement } from "@/lib/subscription/service";
+import { createWebkuDeployment, deleteCloudflareRecord, ensureCloudflareRecord, ensureWebkuProjectDomain, getVercelToken, parseWebkuFiles, ProviderError, removeVercelDeployment, removeVercelDomain, unpublishWebkuSite, vercelRequest, WEBKU_DOMAIN, type WebkuSite } from "@/lib/webku";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,9 @@ async function ownedSite(siteId: string, userId: string): Promise<WebkuSite> {
   const { data, error } = await admin.from("webku_sites").select("*").eq("id", siteId).eq("user_id", userId).maybeSingle();
   if (error) throw new ApiError(503, "webku_unavailable", "Data website belum bisa dimuat.");
   if (!data) throw new ApiError(404, "site_not_found", "Website tidak ditemukan.");
-  const site = data as WebkuSite;
+  const project = parseWebkuFiles(data.files);
+  if (!project) throw new ApiError(503, "webku_project_invalid", "File project WebKu tidak valid. Simpan ulang proyek sebelum publish.");
+  const site = { ...data, files: project } as WebkuSite;
   if (site.status === "deploying" && Date.now() - Date.parse(site.updated_at) > 2 * 60_000) {
     await admin.from("webku_sites").update({ status: "error", last_error: "Publikasi sebelumnya berhenti sebelum selesai. Periksa kembali atau coba lagi." }).eq("id", site.id).eq("user_id", userId).eq("status", "deploying");
     site.status = "error";
@@ -71,6 +74,10 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
     userId = session.user.id;
     const { siteId } = await params;
     site = await ownedSite(siteId, userId);
+    const entitlement = await getSubscriptionEntitlement(userId);
+    const { count: siteCount, error: siteCountError } = await admin.from("webku_sites").select("id", { count: "exact", head: true }).eq("user_id", userId);
+    if (siteCountError || siteCount === null) throw new ApiError(503, "webku_unavailable", "Batas website belum dapat diperiksa.");
+    if (siteCount > entitlement.limits.webSlots) return handleRouteError(new ApiError(409, "site_limit", `Paket ${entitlement.planName} mendukung ${entitlement.limits.webSlots} website. Kurangi jumlah website dahulu sebelum memublikasikan.`));
     wasPublished = site.status === "published";
     previousDeploymentId = site.deployment_id;
     previousDeploymentUrl = site.deployment_url;
@@ -111,19 +118,20 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
       await admin.from("webku_sites").update({ vercel_project_id: projectIdValue }).eq("id", site.id).eq("user_id", userId);
     }
     projectId = projectIdValue;
-    const deployment = await createStaticDeployment(tokenInfo.token, tokenInfo.teamId, projectId, projectName, site.files, site.id);
+    const deployment = await createWebkuDeployment(tokenInfo.token, tokenInfo.teamId, projectId, projectName, site.files, site.id, entitlement.limits.webkuVisitorStats, entitlement.planKey === "free" || site.watermark_enabled !== false);
     deploymentId = deployment.id;
     deploymentUrl = `https://${deployment.url}`;
     await admin.from("webku_sites").update({ deployment_id: deployment.id, deployment_url: deploymentUrl }).eq("id", site.id).eq("user_id", userId);
 
-    // A static HTML deployment normally becomes READY quickly; poll briefly so Vercel accepts its domain alias.
+    // Wait for Vercel's remote builder before switching the public WebKu domain.
     let readyState = deployment.readyState;
-    for (let attempt = 0; readyState !== "READY" && readyState !== "ERROR" && readyState !== "CANCELED" && attempt < 12; attempt += 1) {
+    for (let attempt = 0; readyState !== "READY" && readyState !== "ERROR" && readyState !== "CANCELED" && attempt < 28; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       const status = await vercelRequest<{ readyState?: string }>(tokenInfo.token, `/v13/deployments/${encodeURIComponent(deployment.id)}`, {}, tokenInfo.teamId);
       readyState = status.readyState ?? readyState;
     }
-    if (readyState === "ERROR" || readyState === "CANCELED") throw new Error("Vercel build did not complete successfully");
+    if (readyState === "ERROR" || readyState === "CANCELED") throw new Error("Build Vercel gagal atau dibatalkan. Periksa konfigurasi framework dan file project.");
+    if (readyState !== "READY") throw new Error("Build masih berjalan melewati batas tunggu. Tunggu sebentar lalu coba publish lagi.");
 
     const added = await ensureWebkuProjectDomain(tokenInfo.token, tokenInfo.teamId, projectId, projectName, domain);
     domainAdded = added.attachedByRequest;
@@ -146,7 +154,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
       await verifyVercelDomain(tokenInfo.token, tokenInfo.teamId, projectId, domain);
     }
     const { error: publishStateError } = await admin.from("webku_sites").update({
-      status: "published", cloudflare_record_ids: [...previousDnsRecordIds, ...dnsRecords],
+      status: "published", analytics_enabled: deployment.analyticsEnabled, cloudflare_record_ids: [...previousDnsRecordIds, ...dnsRecords],
       deployment_id: deployment.id, deployment_url: deploymentUrl,
       last_error: null, published_at: new Date().toISOString(), disabled_at: null,
     }).eq("id", site.id).eq("user_id", userId);
@@ -184,6 +192,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ si
       }).eq("id", site.id).eq("user_id", userId);
     }
     if (error instanceof ApiError) return handleRouteError(error);
+    if (error instanceof Error && error.message.startsWith("Watermark LearnCode tidak dapat disisipkan")) return handleRouteError(new ApiError(422, "watermark_injection_unsupported", error.message));
     if (error instanceof ProviderError && error.status === 403) return handleRouteError(new ApiError(403, "vercel_permission", "Vercel menolak operasi ini. Pastikan akun yang terhubung memiliki izin membuat project dan deployment."));
     return handleRouteError(new ApiError(502, "publish_failed", "Publikasi belum berhasil. Periksa koneksi Vercel dan DNS, lalu coba lagi."));
   }

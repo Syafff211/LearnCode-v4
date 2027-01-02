@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { BookOpen, Check, Code2, Paperclip, Send, Square, Trash2, X } from "lucide-react";
 
 import type { TutorLessonOption } from "@/components/ai/tutor-chat-types";
@@ -196,7 +197,7 @@ export const TutorComposer = React.memo(function TutorComposer({
             className="mb-2 rounded-[6px] border border-danger/30 bg-danger-soft px-3 py-1.5 text-xs leading-relaxed text-ink"
             role="status"
           >
-            {quota.warningText}
+            {quota.warningText} <Link href="/upgrade" className="ml-1 font-semibold underline underline-offset-2">Lihat paket</Link>
           </p>
         ) : quota.level === "warning" && quota.warningText ? (
           <p

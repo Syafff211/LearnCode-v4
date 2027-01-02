@@ -5,6 +5,7 @@ import { getAiSettings } from "@/lib/ai/settings";
 import { requireProfile } from "@/lib/auth";
 import { getTutorLessonOptions } from "@/lib/data/courses";
 import { isAIConfigured } from "@/lib/env";
+import { getSubscriptionEntitlement } from "@/lib/subscription/service";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function AiTutorPage() {
   const { user, profile, supabase } = await requireProfile("/ai-tutor");
 
   const today = new Date().toISOString().slice(0, 10);
-  const [aiSettings, conversationsRes, usageRes, lessonOptions] = await Promise.all([
+  const [aiSettings, conversationsRes, usageRes, lessonOptions, entitlement] = await Promise.all([
     getAiSettings(),
     supabase
       .from("ai_conversations")
@@ -33,6 +34,7 @@ export default async function AiTutorPage() {
       .eq("usage_date", today)
       .maybeSingle(),
     getTutorLessonOptions(),
+    getSubscriptionEntitlement(user.id),
   ]);
 
   const conversations: TutorConversation[] = (conversationsRes.data ?? []).map((row) => ({
@@ -51,7 +53,7 @@ export default async function AiTutorPage() {
         lessonOptions={lessonOptions}
         defaultLanguage={profile.preferred_language === "en" ? "en" : "id"}
         initialUsed={Number(usageRes.data?.message_count ?? 0)}
-        dailyLimit={aiSettings.dailyMessageLimit}
+        dailyLimit={entitlement.limits.dailyAiQuota}
         aiConfigured={isAIConfigured() && aiSettings.enabled}
         modelLabel={modelLabel}
       />

@@ -6,7 +6,7 @@ import { canonicalUrl } from "@/lib/seo";
 
 const title = "WebKu End User License Agreement (EULA) — LearnCode";
 const description =
-  "Draf ketentuan lisensi pengguna akhir WebKu untuk penggunaan editor, penyimpanan draf, dan publikasi situs statis melalui akun Vercel siswa.";
+  "Ketentuan penggunaan WebKu untuk editor project multi-file dan publikasi melalui akun Vercel pengguna.";
 const pageUrl = canonicalUrl("/webku/eula");
 
 export const metadata: Metadata = {
@@ -68,7 +68,7 @@ export default function WebkuEulaPage() {
           <section className="py-7 sm:py-8">
             <h2 className="display-title text-ink">4. Batas penggunaan dan tanggung jawab</h2>
             <p className="mt-3">
-              WebKu ditujukan untuk situs statis HTML, CSS, dan JavaScript dan membatasi akun hingga tiga situs. Kamu bertanggung jawab atas kode dan konten yang diterbitkan serta wajib memiliki hak dan izin yang diperlukan.
+              WebKu memungkinkan project multi-file dan framework yang didukung build/runtime Vercel, dengan batas maksimal tiga project per akun. Kamu bertanggung jawab atas kode, dependensi, konten, keamanan, serta biaya yang dikenakan oleh layanan Vercel atau database yang kamu hubungkan, dan wajib memiliki hak serta izin yang diperlukan.
             </p>
             <p className="mt-3">
               Jangan menggunakan WebKu untuk phishing, malware, penipuan, spam, pelanggaran privasi atau hak pihak lain, atau aktivitas yang melanggar hukum maupun ketentuan layanan pihak ketiga. Jangan mencoba mengakses akun, token, DNS, atau project yang bukan milikmu.

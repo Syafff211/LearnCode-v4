@@ -124,9 +124,13 @@ export function CodeWorkspace({
   showToolbar = true,
   showConsolePanel = true,
   activeFile,
+  activeFileReadOnly = false,
   editorTheme,
   onActiveFileChange,
   onCursorPosition,
+  highlightedFile,
+  highlightedLines,
+  onFixWithAi,
   previewVisible = true,
   onFilesChange,
   onExternalSave,
@@ -143,10 +147,14 @@ export function CodeWorkspace({
   ideMode?: boolean;
   showToolbar?: boolean;
   showConsolePanel?: boolean;
-  activeFile?: FileKey;
+  activeFile?: string;
+  activeFileReadOnly?: boolean;
   editorTheme?: "dark" | "light";
-  onActiveFileChange?: (file: FileKey) => void;
+  onActiveFileChange?: (file: string) => void;
   onCursorPosition?: (position: { line: number; column: number }) => void;
+  highlightedFile?: string | null;
+  highlightedLines?: { start: number; end: number } | null;
+  onFixWithAi?: (error: string) => void;
   previewVisible?: boolean;
   onFilesChange?: (files: PlaygroundFiles) => void;
   onExternalSave?: () => void;
@@ -155,14 +163,18 @@ export function CodeWorkspace({
 }) {
   const { resolvedTheme } = useTheme();
   const [files, setFiles] = React.useState<PlaygroundFiles>(initialFiles);
-  const [localActiveTab, setLocalActiveTab] = React.useState<FileKey>("html");
+  const [localActiveTab, setLocalActiveTab] = React.useState<string>("html");
   const activeTab = activeFile ?? localActiveTab;
+  const activeDescriptor = tabs.find((tab) => tab.key === activeTab);
+  const activeLanguage = activeDescriptor?.language ?? (activeTab.endsWith(".css") ? "css" : /\.(?:js|jsx|mjs|cjs|ts|tsx)$/.test(activeTab) ? "typescript" : activeTab.endsWith(".json") ? "json" : activeTab.endsWith(".html") ? "html" : "plaintext");
   const [previewDevice, setPreviewDevice] = React.useState<"mobile" | "tablet" | "desktop">("desktop");
   const [splitPercent, setSplitPercent] = React.useState(50);
   const [consoleHeight, setConsoleHeight] = React.useState(160);
   const [resizingConsole, setResizingConsole] = React.useState(false);
   const [renderedFiles, setRenderedFiles] = React.useState<PlaygroundFiles>(initialFiles);
   const [iframeKey, setIframeKey] = React.useState(0);
+  const [previewLoading, setPreviewLoading] = React.useState(true);
+  const [previewError, setPreviewError] = React.useState("");
   const [entries, setEntries] = React.useState<ConsoleEntry[]>([]);
   const [saved, setSaved] = React.useState<SavedProject | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
@@ -171,6 +183,8 @@ export function CodeWorkspace({
   const splitGridRef = React.useRef<HTMLDivElement | null>(null);
   const draggingSplitRef = React.useRef(false);
   const cursorSubscriptionRef = React.useRef<{ dispose: () => void } | null>(null);
+  const editorRef = React.useRef<import("monaco-editor").editor.IStandaloneCodeEditor | null>(null);
+  const decorationsRef = React.useRef<string[]>([]);
   const monacoTheme = editorTheme ?? (resolvedTheme === "dark" ? "dark" : "light");
 
   React.useEffect(() => () => cursorSubscriptionRef.current?.dispose(), []);
@@ -202,6 +216,8 @@ export function CodeWorkspace({
     if (!autoRunFiles) return;
     const frame = window.requestAnimationFrame(() => {
       setEntries([]);
+      setPreviewError("");
+      setPreviewLoading(true);
       setRenderedFiles({ ...autoRunFiles });
       setIframeKey((key) => key + 1);
       setAnnouncement("Kode Copilot dijalankan. Preview dan console diperbarui.");
@@ -217,6 +233,7 @@ export function CodeWorkspace({
         ...current.slice(-49),
         { level: event.data.level, text: event.data.text, time: Date.now() },
       ]);
+      if (event.data.level === "error") setPreviewError(event.data.text);
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -225,10 +242,27 @@ export function CodeWorkspace({
   const editorFiles = controlledFiles ?? files;
   const srcDoc = React.useMemo(() => buildPreviewDocument(renderedFiles), [renderedFiles]);
   const errorCount = entries.filter((entry) => entry.level === "error").length;
+
+  React.useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const model = editor.getModel();
+    const shouldHighlight = Boolean(model && highlightedFile === activeTab && highlightedLines);
+    const lineCount = model?.getLineCount() ?? 1;
+    const start = Math.max(1, Math.min(highlightedLines?.start ?? 1, lineCount));
+    const end = Math.max(start, Math.min(highlightedLines?.end ?? start, lineCount));
+    decorationsRef.current = editor.deltaDecorations(decorationsRef.current, shouldHighlight ? [{
+      range: { startLineNumber: start, startColumn: 1, endLineNumber: end, endColumn: model!.getLineMaxColumn(end) },
+      options: { isWholeLine: true, className: "webku-ai-change-line", glyphMarginClassName: "webku-ai-change-glyph" },
+    }] : []);
+    if (shouldHighlight) editor.revealLineInCenter(start);
+  }, [activeTab, highlightedFile, highlightedLines]);
   const dirty = tabs.some((tab) => editorFiles[tab.key] !== renderedFiles[tab.key]);
 
   function run() {
     setEntries([]);
+    setPreviewError("");
+    setPreviewLoading(true);
     setRenderedFiles({ ...editorFiles });
     setIframeKey((key) => key + 1);
     setAnnouncement("Kode dijalankan. Preview dan console diperbarui.");
@@ -358,7 +392,7 @@ export function CodeWorkspace({
         <div
           id="editor-panel"
           role="tabpanel"
-          aria-labelledby={tabs.find((tab) => tab.key === activeTab)?.id}
+            aria-labelledby={activeDescriptor?.id}
           className={cn(
             "min-w-0 border-b border-line lg:border-b-0 lg:border-r",
             fillHeight ? "h-full min-h-0" : editorHeight,
@@ -367,9 +401,9 @@ export function CodeWorkspace({
         >
           <MonacoEditor
             height="100%"
-            language={tabs.find((tab) => tab.key === activeTab)?.language ?? "html"}
-            path={`learncode-${activeTab}.${activeTab === "js" ? "js" : activeTab === "css" ? "css" : "html"}`}
-            value={editorFiles[activeTab]}
+            language={activeLanguage}
+            path={`learncode-webku-${activeTab}`}
+            value={((editorFiles as PlaygroundFiles & Record<string, string>)[activeTab] ?? "").startsWith("data:") ? "// Aset biner — impor ulang file ZIP untuk menggantinya." : (editorFiles as PlaygroundFiles & Record<string, string>)[activeTab] ?? ""}
             onChange={(value) => {
               const next = { ...editorFiles, [activeTab]: value ?? "" };
               setFiles(next);
@@ -378,6 +412,7 @@ export function CodeWorkspace({
             beforeMount={(monaco) => defineThemes(monaco)}
             theme={monacoTheme === "dark" ? "learncode-dark" : "learncode-light"}
             onMount={(editor) => {
+              editorRef.current = editor;
               cursorSubscriptionRef.current?.dispose();
               cursorSubscriptionRef.current = editor.onDidChangeCursorPosition(({ position }) => {
                 onCursorPosition?.({ line: position.lineNumber, column: position.column });
@@ -392,6 +427,7 @@ export function CodeWorkspace({
             }
             options={{
               minimap: { enabled: ideMode, scale: 0.8, showSlider: "mouseover" },
+              readOnly: activeFileReadOnly,
               fontSize: 13,
               fontFamily:
                 '"JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -446,7 +482,7 @@ export function CodeWorkspace({
             fillHeight ? "min-h-0 flex-1" : editorHeight,
           )}>
             <div
-              className="h-full min-h-0 overflow-hidden rounded-[5px] border border-line bg-white shadow-sm transition-[width] duration-200"
+              className="relative h-full min-h-0 overflow-hidden rounded-[5px] border border-line bg-white shadow-sm transition-[width] duration-200"
               style={{
                 width: previewDevice === "mobile" ? "390px" : previewDevice === "tablet" ? "768px" : "100%",
                 maxWidth: "100%",
@@ -459,8 +495,11 @@ export function CodeWorkspace({
                 sandbox="allow-scripts"
                 referrerPolicy="no-referrer"
                 srcDoc={srcDoc}
-                className="h-full w-full border-0"
+                onLoad={() => setPreviewLoading(false)}
+                className={cn("h-full w-full border-0 transition-opacity duration-300", previewLoading ? "opacity-0" : "opacity-100")}
               />
+              {previewLoading ? <div role="status" className="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-surface/95 text-xs text-muted"><Play className="size-4 animate-pulse text-accent-text" />Menjalankan…</div> : null}
+              {!previewLoading && previewError ? <div role="alert" className="absolute inset-x-3 bottom-3 z-10 rounded-md border border-danger/30 bg-surface/95 p-3 text-xs shadow-lg"><p className="mb-2 flex items-center gap-2 font-semibold text-danger"><AlertTriangle className="size-4 shrink-0" />Preview mengalami error</p><pre className="max-h-24 overflow-auto whitespace-pre-wrap break-words text-[10px] text-ink-soft">{previewError}</pre>{onFixWithAi ? <Button type="button" size="sm" className="mt-2" onClick={() => onFixWithAi(previewError)}>Perbaiki dengan AI</Button> : null}</div> : null}
             </div>
           </div>
         </div> : null}

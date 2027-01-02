@@ -15,6 +15,7 @@ import { isAIConfigured } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { aiRequestSchema, type AiAction } from "@/lib/validation/ai";
+import { getSubscriptionEntitlement } from "@/lib/subscription/service";
 
 type ConversationRow = {
   id: string;
@@ -110,8 +111,12 @@ async function getUserLevel(
  *  - Quota is consumed atomically in the database before calling Groq.
  *  - The API key never leaves the server; streamed output contains only text.
  */
-export async function runAiTutor(request: Request, forcedAction?: AiAction): Promise<Response> {
+export async function runAiTutor(request: Request, forcedAction?: AiAction, requiredPlan?: "advanced"): Promise<Response> {
   const { user, supabase } = await requireApiSession();
+  const entitlement = await getSubscriptionEntitlement(user.id);
+  if (requiredPlan === "advanced" && entitlement.planKey !== "advanced") {
+    throw new ApiError(403, "feature_locked", "Review kode AI tersedia di paket Advanced.");
+  }
 
   // Admin-managed AI settings gate every AI request, even when the server is
   // missing provider credentials: a disabled feature reports the real reason.
@@ -276,18 +281,20 @@ export async function runAiTutor(request: Request, forcedAction?: AiAction): Pro
   }
   messages.push(...history, { role: "user", content: buildUserContent(promptInput) });
 
-  // Daily quota, server-side and atomic. Consumed before the provider call.
-  const dailyLimit = aiSettings.dailyMessageLimit;
+  // Per-plan daily quota is server-owned; the database function keeps the existing current_date reset cycle.
+  const dailyLimit = entitlement.limits.dailyAiQuota;
   let remaining = dailyLimit;
   try {
     const admin = createSupabaseAdminClient();
-    const { data: usageRows, error: usageError } = await admin.rpc("consume_ai_message", {
+    const { data: usageRows, error: usageError } = await admin.rpc("consume_ai_message_with_limit", {
       p_user_id: user.id,
+      p_daily_limit: dailyLimit,
     });
     if (usageError) throw new Error(usageError.message);
     const usage = Array.isArray(usageRows) ? usageRows[0] : usageRows;
     const used = Number((usage as { message_count?: number } | null)?.message_count ?? 0);
-    if (used > dailyLimit) {
+    const allowed = Boolean((usage as { allowed?: boolean } | null)?.allowed);
+    if (!allowed) {
       remaining = 0;
       throw new ApiError(
         429,

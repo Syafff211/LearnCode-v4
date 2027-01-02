@@ -86,7 +86,7 @@ export function BlogReferralBanner({ className }: { className?: string }) {
                   className={cn(
                     "inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1.5 font-mono text-[10px] transition-colors",
                     isSelected
-                      ? "border-accent bg-accent text-accent-ink"
+                      ? "lc-primary-button border-accent bg-accent text-accent-ink"
                       : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink",
                   )}
                 >

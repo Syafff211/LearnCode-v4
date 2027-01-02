@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ApiError, handleRouteError, jsonOk, readJson, requireApiSession } from "@/lib/api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getVercelToken, parseWebkuFiles, removeVercelProject, unpublishWebkuSite, type WebkuSite } from "@/lib/webku";
+import { getVercelToken, removeVercelProject, unpublishWebkuSite, type WebkuSite } from "@/lib/webku";
+import { fromWebkuEditorFiles, parseWebkuProject } from "@/lib/webku-project";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,8 +17,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ si
     const update: Record<string, unknown> = {};
     if (input.title !== undefined) update.title = input.title;
     if (input.files !== undefined) {
-      const files = parseWebkuFiles(input.files);
-      if (!files) throw new ApiError(422, "invalid_files", "Kode harus berisi HTML, CSS, dan JavaScript dengan ukuran total di bawah 90 KB.");
+      const files = parseWebkuProject(input.files) ?? fromWebkuEditorFiles(input.files);
+      if (!files) throw new ApiError(422, "invalid_files", "Project harus berisi index.html, package.json, atau vercel.json yang valid; maksimal 100 file, 1 MB per file, 2,5 MB total. Path berbahaya dan file rahasia .env tidak diizinkan.");
       update.files = files;
     }
     const admin = createSupabaseAdminClient();

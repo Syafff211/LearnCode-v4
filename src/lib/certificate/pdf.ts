@@ -19,6 +19,7 @@ export type CertificatePdfInput = {
   /** Optional presentation values from platform settings. */
   platformName?: string;
   signature?: string;
+  theme?: "classic" | "advanced";
 };
 
 const COLORS = {
@@ -29,6 +30,17 @@ const COLORS = {
   accent: rgb(0.118, 0.298, 0.239),
   accentSoft: rgb(0.91, 0.941, 0.918),
   line: rgb(0.796, 0.773, 0.714),
+  white: rgb(1, 1, 1),
+};
+
+const ADVANCED_COLORS = {
+  paper: rgb(0.973, 0.961, 0.99),
+  ink: rgb(0.11, 0.086, 0.18),
+  inkSoft: rgb(0.25, 0.22, 0.35),
+  muted: rgb(0.39, 0.36, 0.49),
+  accent: rgb(0.29, 0.21, 0.49),
+  accentSoft: rgb(0.91, 0.88, 0.97),
+  line: rgb(0.76, 0.72, 0.84),
   white: rgb(1, 1, 1),
 };
 
@@ -195,6 +207,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const fonts = await loadFonts(doc);
+  const colors = input.theme === "advanced" ? ADVANCED_COLORS : COLORS;
 
   const page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
   const verifyUrl = `${getAppUrl()}/verify/${input.verificationCode}`;
@@ -205,14 +218,14 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: 0,
     width: PAGE_WIDTH,
     height: PAGE_HEIGHT,
-    color: COLORS.paper,
+    color: colors.paper,
   });
   page.drawRectangle({
     x: 24,
     y: 24,
     width: PAGE_WIDTH - 48,
     height: PAGE_HEIGHT - 48,
-    borderColor: COLORS.accent,
+    borderColor: colors.accent,
     borderWidth: 1,
   });
   page.drawRectangle({
@@ -220,7 +233,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: 31,
     width: PAGE_WIDTH - 62,
     height: PAGE_HEIGHT - 62,
-    borderColor: COLORS.line,
+    borderColor: colors.line,
     borderWidth: 0.6,
   });
 
@@ -228,32 +241,32 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
   const right = PAGE_WIDTH - 64;
 
   // Brand mark
-  page.drawRectangle({ x: left, y: PAGE_HEIGHT - 70, width: 22, height: 22, color: COLORS.accent });
+  page.drawRectangle({ x: left, y: PAGE_HEIGHT - 70, width: 22, height: 22, color: colors.accent });
   const markCenterX = left + 6.2;
   page.drawLine({
     start: { x: markCenterX, y: PAGE_HEIGHT - 58 },
     end: { x: markCenterX + 3.6, y: PAGE_HEIGHT - 62.4 },
     thickness: 1.3,
-    color: COLORS.paper,
+    color: colors.paper,
   });
   page.drawLine({
     start: { x: markCenterX + 3.6, y: PAGE_HEIGHT - 62.4 },
     end: { x: markCenterX, y: PAGE_HEIGHT - 66.8 },
     thickness: 1.3,
-    color: COLORS.paper,
+    color: colors.paper,
   });
   page.drawLine({
     start: { x: markCenterX + 8.5, y: PAGE_HEIGHT - 60 },
     end: { x: markCenterX + 11.5, y: PAGE_HEIGHT - 60 },
     thickness: 1.3,
-    color: COLORS.paper,
+    color: colors.paper,
   });
   page.drawText("LearnCode", {
     x: left + 30,
     y: PAGE_HEIGHT - 66,
     size: 17,
     font: fonts.serifBold,
-    color: COLORS.ink,
+    color: colors.ink,
   });
 
   drawTrackedRight(page, "CERTIFICATE OF COMPLETION", {
@@ -262,14 +275,14 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     font: fonts.sansBold,
     size: 7.6,
     tracking: 1.35,
-    color: COLORS.muted,
+    color: colors.muted,
   });
 
   page.drawLine({
     start: { x: left, y: PAGE_HEIGHT - 92 },
     end: { x: right, y: PAGE_HEIGHT - 92 },
     thickness: 0.7,
-    color: COLORS.line,
+    color: colors.line,
   });
 
   // Main copy
@@ -279,7 +292,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     font: fonts.sansBold,
     size: 7.6,
     tracking: 1.5,
-    color: COLORS.accent,
+    color: colors.accent,
   });
 
   const nameMaxWidth = 470;
@@ -295,7 +308,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
       y: nameY - index * nameSize * 1.16,
       size: nameSize,
       font: fonts.serifBold,
-      color: COLORS.ink,
+      color: colors.ink,
     });
   });
   nameY -= (nameLines.length - 1) * nameSize * 1.16;
@@ -305,7 +318,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: nameY - 22,
     width: 52,
     height: 2,
-    color: COLORS.accent,
+    color: colors.accent,
   });
 
   page.drawText("telah berhasil menyelesaikan kursus", {
@@ -313,7 +326,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: nameY - 50,
     size: 10.5,
     font: fonts.sans,
-    color: COLORS.muted,
+    color: colors.muted,
   });
 
   const courseLines = wrapText(input.courseTitle, fonts.serif, 24, 470, 2);
@@ -323,7 +336,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
       y: nameY - 80 - index * 30,
       size: 24,
       font: fonts.serif,
-      color: COLORS.inkSoft,
+      color: colors.inkSoft,
     });
   });
   const courseBottom = nameY - 80 - (courseLines.length - 1) * 30;
@@ -335,7 +348,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
       y: courseBottom - 26,
       size: 8.8,
       font: fonts.sans,
-      color: COLORS.muted,
+      color: colors.muted,
       maxWidth: 460,
       lineHeight: 12,
     },
@@ -349,14 +362,14 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: courseBottom - 72,
     width: scoreWidth,
     height: 24,
-    color: COLORS.accentSoft,
+    color: colors.accentSoft,
   });
   page.drawText(scoreText, {
     x: left + 11,
     y: courseBottom - 64.5,
     size: 8.2,
     font: fonts.sansBold,
-    color: COLORS.accent,
+    color: colors.accent,
   });
 
   // Metadata row
@@ -366,14 +379,14 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: metaY + 22,
     size: 6.8,
     font: fonts.sansBold,
-    color: COLORS.muted,
+    color: colors.muted,
   });
   page.drawText(formatIssueDate(input.issuedAt), {
     x: left,
     y: metaY + 9,
     size: 10,
     font: fonts.sans,
-    color: COLORS.inkSoft,
+    color: colors.inkSoft,
   });
 
   page.drawText("NOMOR SERTIFIKAT", {
@@ -381,14 +394,14 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: metaY + 22,
     size: 6.8,
     font: fonts.sansBold,
-    color: COLORS.muted,
+    color: colors.muted,
   });
   page.drawText(input.certificateNumber, {
     x: left + 190,
     y: metaY + 9,
     size: 10,
     font: fonts.sans,
-    color: COLORS.inkSoft,
+    color: colors.inkSoft,
   });
 
   // Signature block
@@ -396,7 +409,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     start: { x: left, y: 78 },
     end: { x: left + 168, y: 78 },
     thickness: 0.7,
-    color: COLORS.line,
+    color: colors.line,
   });
   const signature = (input.signature ?? "Tim LearnCode").slice(0, 80);
   const platformName = (input.platformName ?? "LearnCode").slice(0, 60);
@@ -412,14 +425,14 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: 84,
     size: signatureSize,
     font: fonts.serifItalic,
-    color: COLORS.accent,
+    color: colors.accent,
   });
   page.drawText(`Platform pembelajaran · ${platformName}`, {
     x: left,
     y: 64,
     size: 7.2,
     font: fonts.sans,
-    color: COLORS.muted,
+    color: colors.muted,
   });
 
   // Right verification panel
@@ -428,7 +441,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     start: { x: panelX, y: PAGE_HEIGHT - 120 },
     end: { x: panelX, y: 120 },
     thickness: 0.6,
-    color: COLORS.line,
+    color: colors.line,
   });
 
   const qrBytes = await qrPng(verifyUrl);
@@ -441,8 +454,8 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: qrY - 8,
     width: qrSize + 16,
     height: qrSize + 16,
-    color: COLORS.white,
-    borderColor: COLORS.line,
+    color: colors.white,
+    borderColor: colors.line,
     borderWidth: 0.6,
   });
   page.drawImage(qrImage, { x: qrX, y: qrY, width: qrSize, height: qrSize });
@@ -453,7 +466,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     font: fonts.sansBold,
     size: 7,
     tracking: 1.1,
-    color: COLORS.muted,
+    color: colors.muted,
   });
 
   page.drawText("Pindai QR atau kunjungi halaman verifikasi", {
@@ -461,7 +474,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: qrY - 47,
     size: 7.6,
     font: fonts.sans,
-    color: COLORS.inkSoft,
+    color: colors.inkSoft,
   });
 
   const codeLines = wrapText(input.verificationCode, fonts.sans, 7.2, qrSize + 12, 2);
@@ -471,7 +484,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
       y: qrY - 64 - index * 10,
       size: 7.2,
       font: fonts.sans,
-      color: COLORS.muted,
+      color: colors.muted,
     });
   });
 
@@ -480,7 +493,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     start: { x: left, y: 46 },
     end: { x: right, y: 46 },
     thickness: 0.6,
-    color: COLORS.line,
+    color: colors.line,
   });
   page.drawText(
     "Sertifikat ini merupakan bukti penyelesaian kursus di LearnCode dan bukan akreditasi lembaga eksternal. Keaslian dapat diverifikasi melalui halaman publik LearnCode.",
@@ -489,7 +502,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
       y: 44,
       size: 6.4,
       font: fonts.sans,
-      color: COLORS.muted,
+      color: colors.muted,
       maxWidth: 610,
       lineHeight: 8,
     },
@@ -499,7 +512,7 @@ export async function buildCertificatePdf(input: CertificatePdfInput): Promise<U
     y: 44,
     size: 6.4,
     font: fonts.sans,
-    color: COLORS.muted,
+    color: colors.muted,
   });
 
   doc.setTitle(`Sertifikat ${input.courseTitle} — LearnCode`);

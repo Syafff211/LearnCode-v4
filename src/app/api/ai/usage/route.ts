@@ -1,12 +1,14 @@
 import { getAiSettings } from "@/lib/ai/settings";
-import { jsonError, jsonOk, requireApiSession } from "@/lib/api";
+import { handleRouteError, jsonError, jsonOk, requireApiSession } from "@/lib/api";
+import { getSubscriptionEntitlement } from "@/lib/subscription/service";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const { user, supabase } = await requireApiSession();
-    const settings = await getAiSettings();
+    const [settings, entitlement] = await Promise.all([getAiSettings(), getSubscriptionEntitlement(user.id)]);
+    const dailyLimit = entitlement.limits.dailyAiQuota;
     const today = new Date().toISOString().slice(0, 10);
 
     const { data, error } = await supabase
@@ -24,12 +26,12 @@ export async function GET() {
     const used = Number(data?.message_count ?? 0);
     return jsonOk({
       enabled: settings.enabled,
-      limit: settings.dailyMessageLimit,
+      limit: dailyLimit,
       used,
-      remaining: Math.max(0, settings.dailyMessageLimit - used),
+      remaining: Math.max(0, dailyLimit - used),
       date: today,
     });
-  } catch {
-    return jsonError(401, "unauthenticated", "Sesi kamu tidak valid. Silakan masuk kembali.");
+  } catch (error) {
+    return handleRouteError(error);
   }
 }
